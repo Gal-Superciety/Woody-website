@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useMonitor } from '../lib/useMonitor';
-import { usd, plain, readablePools } from '../lib/monitor';
+import { usd, plain, poolKey, readablePools } from '../lib/monitor';
 import MonitorStatus from '../components/MonitorStatus';
 
 const explanations = {
@@ -14,7 +14,9 @@ const explanations = {
 };
 
 export default function CommandCenter() {
-  const { data, status, live, refreshing, refresh } = useMonitor();
+  const { data: liveData, lastSnapshot, status, live, updatedAt, refreshing, refresh } = useMonitor();
+  const data = liveData ?? lastSnapshot;
+  const hasHistoricalData = !live && Boolean(lastSnapshot);
   const pools = readablePools(data);
   const unavailable = data?.liquidity?.pools?.filter(pool => pool.status === 'unavailable') || [];
   const signals = [
@@ -38,9 +40,10 @@ export default function CommandCenter() {
     </header>
     <nav className="dashboard-tabs" aria-label="Command Center sections"><a href="#overview">Overview</a><Link href="/profile">My Profile</Link><a href="#signals">Signals</a><a href="#pools">Pool reserves</a></nav>
     <section id="overview" className="dashboard-section" aria-label="Market overview">
-      <MonitorStatus status={status} updatedAt={data?.updatedAt} refreshing={refreshing} refresh={refresh} />
-      <div className="market-overview">{metrics.map(([label,value,note]) => <article key={label}><p>{label}</p><strong>{status === 'loading' ? '…' : value}</strong><span>{note}</span></article>)}</div>
-      {!live && status !== 'loading' && <p className="feed-message">The Monitor is temporarily unavailable or its data is too old. Values are hidden until a fresh snapshot arrives. Try Refresh.</p>}
+      <MonitorStatus status={status} updatedAt={updatedAt} refreshing={refreshing} refresh={refresh} />
+      {status === 'stale' && <p className="feed-message">{hasHistoricalData ? 'Outdated snapshot. The overview and pool reserves below are the last verified values loaded in this tab, not live data.' : 'The latest snapshot is too old. No verified snapshot is available in this tab yet.'} Try Refresh.</p>}
+      {status === 'unavailable' && <p className="feed-message">{hasHistoricalData ? 'The Monitor did not respond. Showing the last verified overview and pool reserves loaded in this tab, not live data.' : 'The Monitor could not be reached. No verified snapshot is available in this tab yet.'} Try Refresh.</p>}
+      <div className="market-overview">{metrics.map(([label,value,note]) => <article key={label}><p>{label}</p><strong>{status === 'loading' ? '…' : value}</strong><span>{hasHistoricalData ? 'Last loaded · ' : ''}{note}</span></article>)}</div>
       <p className="data-caption">Automatic refresh every 30 seconds. Volume covers detected trades; liquidity is an estimate, not independently verified USD TVL.{data?.volume?.reportedApiUsd != null && <> The MultiversX token API separately reports {usd(data.volume.reportedApiUsd)} in 24h volume; its coverage can differ from detected trades.</>}</p>
     </section>
     <section id="wallet" className="dashboard-section wallet-section">
@@ -57,20 +60,20 @@ export default function CommandCenter() {
         <p className="signal-value">{live ? signal.samples === 0 ? 'No recent trades' : signal.value || 'Unavailable' : 'Awaiting data'}</p>
         <p className="signal-detail">{live ? signal.detail : 'A fresh Monitor snapshot is required.'}</p>
         {live && signal.samples != null && signal.samples < 3 && <p className="signal-sample">Limited sample: {signal.samples} detected {signal.samples === 1 ? 'trade' : 'trades'}.</p>}
-        <details><summary>How to read this</summary><p>{explanations[signal.key]}</p>{signal.reasons?.length > 0 && <ul>{signal.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>}{signal.samples != null && <p>{signal.samples} monitored trades in this window.</p>}</details>
+        <details><summary>How to read this</summary><p>{explanations[signal.key]}</p>{live && signal.reasons?.length > 0 && <ul>{signal.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>}{live && signal.samples != null && <p>{signal.samples} monitored trades in this window.</p>}</details>
       </article>)}</div>
     </section>
     <section id="pools" className="dashboard-section">
-      <div className="section-heading-row"><div><p className="section-eyebrow">LIQUIDITY / ON-CHAIN RESERVES</p><h2>Across the ecosystem</h2></div><div className="pool-total"><strong>{usd(data?.liquidity?.totalUsd)}</strong><span>estimated total · {data?.liquidity?.estimatedPoolCount ?? '—'} pools</span></div></div>
+      <div className="section-heading-row"><div><p className="section-eyebrow">LIQUIDITY / ON-CHAIN RESERVES</p><h2>Across the ecosystem</h2></div><div className="pool-total"><strong>{usd(data?.liquidity?.totalUsd)}</strong><span>{hasHistoricalData ? 'Last loaded · ' : ''}estimated total · {data?.liquidity?.estimatedPoolCount ?? '—'} pools</span></div></div>
       <details className="method-note"><summary>How the liquidity estimate is calculated</summary><p>For each readable pool: 2 × WOODY reserve × the Monitor WOODY USD reference price. The total is the sum of those pool estimates. Quote-token USD prices are not independently valued. Unavailable pools are excluded.</p></details>
-      {live && pools.length ? <div className="pool-grid">{pools.map(pool => <article className="pool-card" key={pool.address || `${pool.dex}:${pool.pair}`}>
+      {pools.length ? <div className="pool-grid">{pools.map(pool => <article className="pool-card" key={poolKey(pool)}>
         <div className="pool-card-head"><span>{pool.dex}</span><strong>{pool.pair}</strong></div>
-        <p className="pool-value">{usd(pool.estimatedUsd ?? (data.price.usd > 0 ? 2 * pool.woodyReserve * data.price.usd : null))}<span>estimated</span></p>
+        <p className="pool-value">{usd(pool.estimatedUsd ?? (data?.price?.usd > 0 ? 2 * pool.woodyReserve * data.price.usd : null))}<span>{hasHistoricalData ? 'last loaded estimate' : 'estimated'}</span></p>
         <dl><div><dt>WOODY</dt><dd>{plain(pool.woodyReserve)}</dd></div><div><dt>{pool.quoteSymbol}</dt><dd>{plain(pool.quoteReserve)}</dd></div></dl>
         {pool.address && <a className="pool-explorer" href={`https://explorer.multiversx.com/accounts/${encodeURIComponent(pool.address)}`} target="_blank" rel="noopener noreferrer">View pool account ↗</a>}
       </article>)}</div> : <p className="feed-message">{status === 'loading' ? 'Loading pool reserves…' : 'Readable pool reserves are currently unavailable.'}</p>}
-      {unavailable.length > 0 && <details className="method-note"><summary>{unavailable.length} pools excluded — data unavailable</summary>{unavailable.map((pool,i) => <p key={pool.address || i}>{pool.dex} · {pool.pair}: {pool.reason || 'Unavailable'}</p>)}</details>}
+      {unavailable.length > 0 && <details className="method-note"><summary>{unavailable.length} pools excluded — data unavailable</summary>{unavailable.map((pool,i) => <p key={poolKey(pool) || i}>{pool.dex} · {pool.pair}: {pool.reason || 'Unavailable'}</p>)}</details>}
     </section>
-    <section className="arcade-strip"><div><p className="section-eyebrow">TAKE A BREAK / WOODY ARCADE</p><h2>Into the forest.</h2><p>Three levels. One final boss. Free to play, no wallet needed.</p></div><Link href="/arcade" className="cta cta-blue">Play Forest Adventure ↗</Link></section>
+    <section className="arcade-strip"><div><p className="section-eyebrow">TAKE A BREAK / WOODY ARCADE</p><h2>Into the forest.</h2><p>Three levels. One final boss. Free to play, no wallet needed.</p></div><Link href="/forest-adventure" className="cta cta-blue">Play Forest Adventure ↗</Link></section>
   </>;
 }

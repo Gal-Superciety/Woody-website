@@ -5,9 +5,10 @@ import Link from 'next/link';
 import { useMonitor } from './lib/useMonitor';
 import { usd, plain } from './lib/monitor';
 import MonitorStatus from './components/MonitorStatus';
+import styles from './HomeActions.module.css';
 
 export default function Home() {
-  const { data, live, status, refreshing, refresh } = useMonitor();
+  const { data, live, status, updatedAt, refreshing, refresh } = useMonitor();
   const stats = [
     ['Price', usd(data?.price?.usd)],
     ['Pool liquidity · est.', usd(data?.liquidity?.totalUsd)],
@@ -21,16 +22,15 @@ export default function Home() {
         <div className="v2-hero-noise" aria-hidden="true" />
         <div className="v2-container v2-hero-layout">
           <div className="v2-hero-copy">
-            <div className="v2-eyebrow"><span className={live ? 'v2-status-dot' : 'v2-status-dot v2-offline'} /> {live ? 'LIVE ECOSYSTEM DATA' : status === 'loading' ? 'CONNECTING TO MONITOR' : 'MONITOR UNAVAILABLE'} <span className="v2-eyebrow-divider" /> MULTIVERSX</div>
+            <div className="v2-eyebrow"><span className={live ? 'v2-status-dot' : 'v2-status-dot v2-offline'} /> {live ? 'LIVE ECOSYSTEM DATA' : status === 'loading' ? 'CONNECTING TO MONITOR' : status === 'stale' ? 'MONITOR DATA STALE' : 'MONITOR UNAVAILABLE'} <span className="v2-eyebrow-divider" /> MULTIVERSX</div>
             <p className="v2-hero-kicker">THE WOODY UNIVERSE</p>
             <h1>NOT JUST<br /><em>A MEME.</em><br />A MOVEMENT<span className="v2-period">.</span></h1>
             <p className="v2-hero-description">Meet WOODY. One home for market intelligence, the community and a growing world of experiences on MultiversX.</p>
-            <div className="v2-actions">
-              <Link href="/app" className="v2-primary">OPEN COMMAND CENTER <span aria-hidden="true">↗</span></Link>
-              <Link href="/arcade" className="v2-secondary">EXPLORE ARCADE <span aria-hidden="true">↗</span></Link>
-              <Link href="/profile" className="v2-secondary">MY PROFILE <span aria-hidden="true">↗</span></Link>
-              <Link href="/buy" className="v2-secondary">BUY WOODY <span aria-hidden="true">↗</span></Link>
-            </div>
+            <nav className={`v2-actions ${styles.actions}`} aria-label="Quick actions">
+              <Link href="/buy" className="v2-primary">BUY WOODY <span aria-hidden="true">↗</span></Link>
+              <Link href="/forest-adventure" className="v2-secondary">PLAY FOREST ADVENTURE <span aria-hidden="true">↗</span></Link>
+              <Link href="/forest-adventure#leaderboard" className="v2-secondary">SEE GAME RANKINGS <span aria-hidden="true">↗</span></Link>
+            </nav>
             <div className="v2-contract"><span>OFFICIAL TOKEN</span><code>WOODY-5f9d9c</code></div>
           </div>
           <div className="v2-art">
@@ -44,11 +44,11 @@ export default function Home() {
         <div className="v2-hero-bottom v2-container"><span>SCROLL TO EXPLORE ↓</span><span>MARKET INTELLIGENCE / COMMUNITY / ARCADE</span></div>
       </section>
 
-      <section className="v2-market" aria-label="Live market snapshot">
+      <section className="v2-market" aria-label="Market snapshot">
         <div className="v2-container">
-          <div className="v2-section-heading"><div><span className="v2-section-index">01 / MARKET PULSE</span><h2>THE NUMBERS<span>.</span></h2></div><span className="v2-market-source"><span className={live ? 'v2-status-dot' : 'v2-status-dot v2-offline'} /> {live ? 'WOODY MONITOR CONNECTED' : 'LIVE FEED UNAVAILABLE'}</span></div>
+          <div className="v2-section-heading"><div><span className="v2-section-index">01 / MARKET PULSE</span><h2>THE NUMBERS<span>.</span></h2></div><span className="v2-market-source"><span className={live ? 'v2-status-dot' : 'v2-status-dot v2-offline'} /> {live ? 'WOODY MONITOR CONNECTED' : status === 'loading' ? 'CONNECTING' : status === 'stale' ? 'MONITOR DATA STALE' : 'LIVE FEED UNAVAILABLE'}</span></div>
           <div className="v2-market-grid">{stats.map(([label,value],i)=><div className="v2-metric" key={label}><span className="v2-metric-index">0{i+1}</span><span className="v2-metric-label">{label}</span><strong>{label === 'Pool liquidity · est.' ? <Link href="/app#pools" className="underline decoration-orange-300/50 underline-offset-4 hover:text-orange-300">{value}</Link> : value}</strong><span className="v2-metric-foot">WOODY / MULTIVERSX</span></div>)}</div>
-          <MonitorStatus status={status} updatedAt={data?.updatedAt} refreshing={refreshing} refresh={refresh} /><p className="v2-data-note">Source: WOODY Monitor. Liquidity is an estimate across readable pools; volume covers detected trades. Missing data is shown as —.</p>
+          <MonitorStatus status={status} updatedAt={updatedAt} refreshing={refreshing} refresh={refresh} /><p className="v2-data-note">Source: WOODY Monitor. Liquidity is an estimate across readable pools; volume covers detected trades. Missing data is shown as —.</p>
         </div>
       </section>
 

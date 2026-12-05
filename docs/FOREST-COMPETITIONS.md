@@ -25,3 +25,7 @@
 - Existing names are fetched by the connected wallet address when the player returns.
 - Verify xPortal connection, immediate name creation, reload, disconnect/reconnect and duplicate name rejection on a real phone.
 - Casual scores and progression are synchronized after each finished game. Do not activate prize competitions based on browser-provided scores or unsigned wallet addresses.
+
+## Casual weekly challenge and local recovery
+- Anyone can browse the public weekly and all-time boards without connecting a wallet. Weekly UTC scores use an exclusive Monday-to-Monday range, and optional challenge goals rotate every Monday without affecting scores, game rules, or the all-time board. Challenges are for fun only; the community scores remain ineligible for prizes.
+- Finished games stay in the local retry queue until confirmed by the progress API. The browser's cached progress is isolated per wallet. Unlinked legacy records are never sent automatically. Players can explicitly import them from Forest Adventure to one wallet per browser; this merges best records only and does not create historical leaderboard rows.

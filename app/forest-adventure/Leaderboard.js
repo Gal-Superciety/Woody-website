@@ -94,13 +94,15 @@ export default function Leaderboard() {
           </div>
         )}
 
-        {data?.season && period === 'weekly' && (
-          <div className="mt-5 flex flex-wrap items-center gap-2 rounded-xl border border-emerald-300/15 bg-emerald-300/[.06] px-4 py-3 text-xs text-emerald-100/80">
-            <span className="h-2 w-2 rounded-full bg-emerald-300 shadow-[0_0_12px_rgba(110,231,183,.8)]" />
-            <span className="font-bold uppercase tracking-wider text-emerald-200">Season {data.season.status}</span>
-            <span className="text-white/25">/</span>
-            <span>{new Date(data.season.starts_at).toLocaleDateString()} – {new Date(data.season.ends_at).toLocaleDateString()}</span>
-          </div>
+        {data?.week && period === 'weekly' && (
+          <aside className="mt-5 rounded-2xl border border-emerald-300/15 bg-emerald-300/[.06] px-4 py-4" aria-label="Weekly Forest Adventure challenge">
+            <p className="text-[10px] font-black uppercase tracking-[.2em] text-emerald-200">Optional weekly challenge · no prizes</p>
+            <h3 className="mt-1 text-lg font-black text-white">{data.week.challenge.title}</h3>
+            <p className="mt-1 text-sm text-slate-300">{data.week.challenge.description}</p>
+            <p className="mt-2 text-xs text-slate-400">
+              Weekly scores reset {new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }).format(new Date(data.week.end))} UTC. All-time scores stay visible.
+            </p>
+          </aside>
         )}
 
         {!data && (

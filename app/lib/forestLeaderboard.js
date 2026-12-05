@@ -1,11 +1,13 @@
 import { getForestPool } from './forestDb';
+import { getForestWeek } from './forestWeekly.mjs';
 
 export async function getForestLeaderboard(period = 'weekly') {
   const pool = getForestPool();
   // Only saved casual runs are shown. These are NOT server-verified
   // competition scores and must never be used for prize eligibility.
-  const window = period === 'all' ? '' :
-    "AND r.created_at >= date_trunc('week', now(), 'UTC')";
+  const week = getForestWeek();
+  const weekly = period !== 'all';
+  const window = weekly ? 'AND r.created_at >= $1::timestamptz AND r.created_at < $2::timestamptz' : '';
 
   const [ranking, summary] = await Promise.all([
     pool.query(
@@ -19,6 +21,7 @@ export async function getForestLeaderboard(period = 'weekly') {
         GROUP BY p.wallet, p.username
         ORDER BY MAX(r.score) DESC, COUNT(r.id) DESC, p.username ASC
         LIMIT 100`,
+      weekly ? [week.start, week.end] : [],
     ),
     pool.query(
       `SELECT
@@ -36,6 +39,7 @@ export async function getForestLeaderboard(period = 'weekly') {
     rows: ranking.rows,
     stats: summary.rows[0] || {},
     season: null,
+    week: weekly ? week : null,
     verification: 'casual_unverified',
   };
 }
