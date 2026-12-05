@@ -5,7 +5,11 @@ import { renderForest2D } from './renderer2d.mjs';
 import { createDragonGuardian, createSmallDragon, dragonVolley, hitDragon } from './dragons.mjs';
 import Leaderboard from './Leaderboard';
 import ForestPlayerGate from './ForestPlayerGate';
-import { enqueueForestRun, flushForestRuns } from '../lib/forestPersistence.mjs';
+import {
+ EMPTY_FOREST_PROGRESS, cacheForestDeviceProgress, enqueueForestRun, flushForestRuns,
+ importUnclaimedForestLegacy, mergeForestRecords, readForestDeviceProgress,
+ readUnclaimedForestLegacy, restoreForestDeviceProgress,
+} from '../lib/forestPersistence.mjs';
 
 const W = 960, H = 540, WORLD = 7900, FLOOR = 456;
 const LEVELS=[
@@ -108,81 +112,67 @@ export default function ForestAdventure(){
    document.addEventListener('fullscreenchange',onChange);
    return()=>document.removeEventListener('fullscreenchange',onChange);
  },[]);
- const [selectedLevel,setSelectedLevel]=useState(1),[unlocked,setUnlocked]=useState(1);
- const [records,setRecords]=useState({times:{},bossWins:0});
- const [mode,setMode]=useState('ready'),[best,setBest]=useState(0),[hud,setHud]=useState({score:0,lives:3,time:0,progress:0,boost:0,ammo:0,remaining:ROUND_SECONDS,notice:''});
- const applyCloudProgress=useCallback(progress=>{
-   if(!progress)return;
-   const bestScore=Math.max(0,Number(progress.best_score)||0);
-   const cloudUnlocked=Math.min(3,Math.max(1,Number(progress.unlocked_level)||1));
-   setBest(old=>{
-     const next=Math.max(old,bestScore);
-     try{localStorage.setItem('woody-adventure-best-v1',String(next));}catch{}
-     return next;
-   });
-   setUnlocked(old=>{
-     const next=Math.max(old,cloudUnlocked);
-     try{localStorage.setItem('woody-adventure-unlocked-v1',String(next));}catch{}
-     return next;
-   });
-   setRecords(old=>{
-     const times={...old.times};
-     for(const [level,value] of Object.entries(progress.best_times||{})){
-       const seconds=Number(value);
-       if(Number.isFinite(seconds)&&seconds>0)times[level]=Math.min(Number(times[level])||Infinity,seconds);
-     }
-     const next={times,bossWins:Math.max(old.bossWins,Number(progress.boss_wins)||0)};
-     try{localStorage.setItem('woody-adventure-records-v1',JSON.stringify(next));}catch{}
-     return next;
-   });
+ const [selectedLevel,setSelectedLevel]=useState(1);
+ const [progress,setProgress]=useState(EMPTY_FOREST_PROGRESS);
+ const progressRef=useRef(EMPTY_FOREST_PROGRESS);
+ const walletRef=useRef('');
+ const [hasLegacy,setHasLegacy]=useState(false);
+ const [legacyStatus,setLegacyStatus]=useState('idle');
+ const best=progress.best_score,unlocked=progress.unlocked_level;
+ const records={times:progress.best_times,bossWins:progress.boss_wins};
+ const [mode,setMode]=useState('ready'),[hud,setHud]=useState({score:0,lives:3,time:0,progress:0,boost:0,ammo:0,remaining:ROUND_SECONDS,notice:''});
+ const applyProgress=useCallback((wallet,incoming)=>{
+   if(!incoming||wallet!==walletRef.current)return;
+   const next=cacheForestDeviceProgress(localStorage,wallet,mergeForestRecords(progressRef.current,incoming));
+   progressRef.current=next;
+   setProgress(next);
  },[]);
  const saveResult=useCallback(async run=>{
    try{
      enqueueForestRun(localStorage,run);
      setSyncStatus('saving');
-     const progress=await flushForestRuns(localStorage,run.wallet);
-     applyCloudProgress(progress);
-     setSyncStatus('saved');
+     const saved=await flushForestRuns(localStorage,run.wallet);
+     applyProgress(run.wallet,saved);
+     if(walletRef.current===run.wallet)setSyncStatus('saved');
      window.dispatchEvent(new Event('woody:forest-run-saved'));
    }catch{
-     setSyncStatus('pending');
+     if(walletRef.current===run.wallet)setSyncStatus('pending');
    }
- },[applyCloudProgress]);
+ },[applyProgress]);
+ const importLegacy=async()=>{
+   if(!playerWallet||legacyStatus==='loading')return;
+   const wallet=playerWallet;
+   setLegacyStatus('loading');
+   try{
+     const imported=await importUnclaimedForestLegacy(localStorage,wallet);
+     applyProgress(wallet,imported);
+     if(walletRef.current===wallet){setHasLegacy(false);setLegacyStatus('idle');}
+   }catch{
+     if(walletRef.current===wallet)setLegacyStatus('failed');
+   }
+ };
  useEffect(()=>{
    if(!profileReady||!playerWallet)return;
    let mounted=true;
+   let fetching=false;
    const restore=async()=>{
+     if(fetching)return;
+     fetching=true;
      setSyncStatus('loading');
      try{
-       let local={};
-       try{local=JSON.parse(localStorage.getItem('woody-adventure-records-v1')||'{}')||{};}catch{}
-       const legacy={
-         action:'import',wallet:playerWallet,
-         bestScore:Math.max(0,Math.min(100000,Math.round(Number(localStorage.getItem('woody-adventure-best-v1'))||0))),
-         unlockedLevel:Math.max(1,Math.min(3,Math.round(Number(localStorage.getItem('woody-adventure-unlocked-v1'))||1))),
-         bestTimes:local.times||{},
-         bossWins:Math.max(0,Math.min(100000,Math.round(Number(local.bossWins)||0))),
-       };
-       const response=await fetch('/api/forest/progress?wallet='+encodeURIComponent(playerWallet),{cache:'no-store'});
-       if(!response.ok)throw Error('progress_unavailable');
-       const data=await response.json();
-       if(mounted)applyCloudProgress(data.progress);
-       // Import old achievements once a real provider session is re-established.
-       // Historical runs are NOT fabricated in the public leaderboard.
-       const migrated=await fetch('/api/forest/progress',{
-         method:'POST',headers:{'Content-Type':'application/json'},
-         body:JSON.stringify(legacy),
-       });
-       if(!migrated.ok)throw Error('legacy_import_failed');
-       const imported=await migrated.json();
-       if(mounted)applyCloudProgress(imported.progress);
-       const recovered=await flushForestRuns(localStorage,playerWallet);
-       if(mounted){applyCloudProgress(recovered);setSyncStatus('ready');}
+       const result=await restoreForestDeviceProgress(localStorage,playerWallet);
+       if(mounted){
+         applyProgress(playerWallet,result.progress);
+         setSyncStatus(result.pending?'pending':'ready');
+         if(!result.pending)window.dispatchEvent(new Event('woody:forest-run-saved'));
+       }
      }catch{if(mounted)setSyncStatus('pending');}
+     finally{fetching=false;}
    };
    void restore();
-   return()=>{mounted=false;};
- },[profileReady,playerWallet,applyCloudProgress]);
+   window.addEventListener('online',restore);
+   return()=>{mounted=false;window.removeEventListener('online',restore);};
+ },[profileReady,playerWallet,applyProgress]);
  useEffect(()=>{
    if(!profileReady||!playerWallet)return;
    const heartbeat=()=>{
@@ -198,7 +188,6 @@ export default function ForestAdventure(){
  },[profileReady,playerWallet,mode]);
  const start=useCallback((level=selectedLevel)=>{audio.current?.setBoss(false);audio.current?.start(level);game.current=createGame(level);setHud({score:0,lives:3,time:0,progress:0,boost:0,ammo:0,remaining:LEVELS[level-1].seconds,notice:''});setMode('playing');},[selectedLevel]);
  useEffect(()=>{
-   try { setBest(Number(localStorage.getItem('woody-adventure-best-v1')) || 0);setUnlocked(Math.min(3,Math.max(1,Number(localStorage.getItem('woody-adventure-unlocked-v1'))||1)));const saved=JSON.parse(localStorage.getItem('woody-adventure-records-v1')||'{}');setRecords({times:saved.times||{},bossWins:Number(saved.bossWins)||0}); } catch {}
    const img=new Image();img.src='/woody-adventure-sprite.svg';img.onload=()=>{sprite.current=img;};
    const smallDragon=new Image();smallDragon.src='/forest-dragon-small.svg';smallDragon.onload=()=>{smallDragonSprite.current=smallDragon;};
    const guardianDragon=new Image();guardianDragon.src='/forest-dragon-guardian.svg';guardianDragon.onload=()=>{guardianDragonSprite.current=guardianDragon;};
@@ -427,8 +416,7 @@ export default function ForestAdventure(){
     if(p.y>H+150&&!g.ended){audio.current?.play('hit');g.lives--;if(g.lives<=0){g.ended=true;setMode('over');audio.current?.play('over');audio.current?.stop();}else{p.x=g.checkpoint;p.y=FLOOR-p.h;p.vy=0;p.jumps=0;p.ground=false;}}
     if(!g.ended&&p.x>=g.config.end-155&&(g.level!==3||g.bossCleared)){
       g.ended=true;g.won=true;g.score+=500;audio.current?.play('win');audio.current?.stop();
-      setRecords(old=>{const times={...old.times,[g.level]:Math.min(old.times[g.level]??Infinity,Math.ceil(g.elapsed))};const next={times,bossWins:old.bossWins+(g.level===3?1:0)};try{localStorage.setItem('woody-adventure-records-v1',JSON.stringify(next));}catch{}return next;});
-      if(g.level<3){const next=g.level+1;setUnlocked(old=>Math.max(old,next));try{localStorage.setItem('woody-adventure-unlocked-v1',String(next));}catch{}setSelectedLevel(next);}
+      if(g.level<3)setSelectedLevel(g.level+1);
       setMode('won');
     }
     g.camera+=(Math.max(0,Math.min(WORLD-viewW,p.x-viewW*.34))-g.camera)*Math.min(1,dt*5);
@@ -436,7 +424,12 @@ export default function ForestAdventure(){
     for(const v of g.particles){v.x+=v.vx*dt;v.y+=v.vy*dt;v.vy+=250*dt;v.life-=dt;}
     uiClock+=dt;
     if(g.ended){
-      setBest(previous=>{const next=Math.max(previous,g.score);try{localStorage.setItem('woody-adventure-best-v1',String(next));}catch{}return next;});
+      applyProgress(playerWallet,{
+        best_score:g.score,
+        unlocked_level:g.won?Math.min(3,g.level+1):1,
+        best_times:g.won?{[g.level]:Math.max(1,Math.ceil(g.elapsed))}:{},
+        boss_wins:progressRef.current.boss_wins+Number(g.won&&g.level===3),
+      });
       if(playerWallet&&!g.reported){
         g.reported=true;
         void saveResult({
@@ -454,14 +447,27 @@ export default function ForestAdventure(){
   };
   raf.current=requestAnimationFrame(draw);
   return()=>{alive=false;cancelAnimationFrame(raf.current);};
- },[profileReady,playerWallet,saveResult]);
+ },[profileReady,playerWallet,saveResult,applyProgress]);
  const press=(key,down)=>{if(game.current)game.current.keys[key]=down;};
  const button=(key,label)=>(
    <button type="button" aria-label={label} onPointerDown={e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);press(key,true);}}
     onPointerUp={()=>press(key,false)} onPointerCancel={()=>press(key,false)}
     className="woody-control min-w-0 flex-1 select-none rounded-xl border border-emerald-300/25 bg-gradient-to-b from-emerald-800 to-emerald-950 px-2 py-3 text-xs font-black uppercase tracking-wide text-white shadow-[inset_0_1px_0_rgba(255,255,255,.12),0_8px_22px_rgba(0,0,0,.25)] transition hover:border-emerald-200/60 active:scale-[.98] active:bg-orange-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200 touch-none sm:px-5 sm:py-4 sm:text-base">{label}</button>
  );
- if(!profileReady)return <ForestPlayerGate onReady={profile=>{setPlayerWallet(profile?.wallet||'');setProfileReady(true);}} />;
+ if(!profileReady)return <div className="mx-auto max-w-6xl px-2 py-3 md:px-8 md:py-8">
+   <ForestPlayerGate onReady={profile=>{
+     if(!profile?.wallet)return;
+     const wallet=profile.wallet;
+     walletRef.current=wallet;
+     const cached=readForestDeviceProgress(localStorage,wallet);
+     progressRef.current=cached;
+     setProgress(cached);
+     setHasLegacy(Boolean(readUnclaimedForestLegacy(localStorage,wallet)));
+     setPlayerWallet(wallet);
+     setProfileReady(true);
+   }} />
+   <Leaderboard />
+ </div>;
  return <main className="woody-page mx-auto max-w-6xl px-2 py-3 md:px-8 md:py-8">
    <section className="woody-intro relative mb-4 overflow-hidden rounded-[28px] border border-emerald-300/20 bg-[radial-gradient(ellipse_at_90%_10%,rgba(34,211,153,.16),transparent_38%),linear-gradient(120deg,#041b1a,#0b2131_70%,#111827)] p-5 shadow-[0_18px_60px_rgba(0,0,0,.22)] sm:p-7 md:mb-6 md:p-8">
     <div aria-hidden="true" className="pointer-events-none absolute -right-8 -top-10 h-48 w-48 rounded-full border border-emerald-200/10 sm:h-64 sm:w-64" />
@@ -516,6 +522,13 @@ export default function ForestAdventure(){
     </p>
     <p className="woody-help mt-4 text-xs text-white/60">Keyboard: A / D or ← / → to move · SPACE / ↑ / W to jump · F to shoot. Mobile: hold the buttons. Amber fire orbs grant five fireballs; shoot dragons from a distance. Blue crystals grant three mid-air double jumps. Jump over logs and stumps: touching them costs one life and returns you to the last checkpoint. Cracked platforms collapse 0.85 seconds after you land. Beat the clock: Level 1 has 1:30, Level 2 has 1:18, and Level 3 has 1:35. Time-out costs a life and restarts the current level; enemies and water return you to the last checkpoint. Coins are in-game points only. Progress and records are backed up to your player profile after a finished game. Offline results remain queued on this device.</p>
    </section>
+   {hasLegacy&&<section aria-label="Older device progress" className="mt-4 rounded-xl border border-amber-300/20 bg-amber-950/25 p-4 text-sm text-amber-100">
+     <p>Found older records on this browser that are not linked to a wallet. Import them only if they belong to this player. This does not add past runs to the public rankings.</p>
+     <button type="button" disabled={legacyStatus==='loading'} onClick={importLegacy} className="mt-2 rounded-lg border border-amber-100/20 px-3 py-2 font-bold hover:bg-amber-100/10">
+       {legacyStatus==='loading'?'Importing…':legacyStatus==='failed'?'Retry import':'Import older records to this profile'}
+     </button>
+     {legacyStatus==='failed'&&<p role="status" className="mt-2">Import could not be confirmed. Retry with this same profile.</p>}
+   </section>}
    <Leaderboard />
    <p className="woody-footer mt-4 text-center text-xs text-white/50">WOODY Forest Adventure · Season 1. Three levels, one final boss. Unlocked levels and personal records are saved to your player profile after finished games; the browser keeps an offline copy.</p>
    <style jsx global>{`

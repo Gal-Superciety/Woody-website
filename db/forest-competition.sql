@@ -45,3 +45,30 @@ ALTER TABLE forest_runs ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE forest_players, forest_auth_challenges, forest_seasons, forest_runs FROM anon, authenticated;
 -- No direct public INSERT policy or score-submission API until signed wallet authentication
 -- AND authoritative anti-cheat verification are implemented and tested.
+
+-- Separate casual tables required for browser progress and community rankings.
+-- Idempotent setup for a fresh environment; existing rows are not changed.
+CREATE TABLE IF NOT EXISTS forest_progress (
+  wallet TEXT PRIMARY KEY REFERENCES forest_players(wallet),
+  best_score INTEGER NOT NULL DEFAULT 0 CHECK (best_score BETWEEN 0 AND 100000),
+  unlocked_level SMALLINT NOT NULL DEFAULT 1 CHECK (unlocked_level BETWEEN 1 AND 3),
+  best_times JSONB NOT NULL DEFAULT '{}'::jsonb,
+  boss_wins INTEGER NOT NULL DEFAULT 0 CHECK (boss_wins >= 0),
+  playing BOOLEAN NOT NULL DEFAULT false,
+  last_seen_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS forest_casual_runs (
+  id UUID PRIMARY KEY,
+  wallet TEXT NOT NULL REFERENCES forest_players(wallet),
+  level SMALLINT NOT NULL CHECK (level BETWEEN 1 AND 3),
+  score INTEGER NOT NULL CHECK (score BETWEEN 0 AND 100000),
+  duration_ms INTEGER NOT NULL CHECK (duration_ms BETWEEN 1000 AND 7200000),
+  completed BOOLEAN NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS forest_casual_runs_wallet_date ON forest_casual_runs(wallet, created_at);
+CREATE INDEX IF NOT EXISTS forest_casual_runs_date ON forest_casual_runs(created_at);
+ALTER TABLE forest_progress ENABLE ROW LEVEL SECURITY;
+ALTER TABLE forest_casual_runs ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE forest_progress, forest_casual_runs FROM anon, authenticated;
