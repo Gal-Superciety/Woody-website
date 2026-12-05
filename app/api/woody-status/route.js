@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { isFresh, snapshotTimestamp } from '../../lib/monitor';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,9 +18,8 @@ export async function GET() {
     if (!upstream.ok) throw new Error('Monitor returned ' + upstream.status);
     const payload = await upstream.json();
     if (!payload || typeof payload !== 'object' || !payload.updatedAt) throw new Error('Monitor payload invalid');
-    const age = Date.now() / 1000 - Number(payload.updatedAt);
-    if (payload.freshness?.stale === true || !Number.isFinite(age) || age > 120 || age < -60) {
-      return NextResponse.json({ available: false, reason: 'stale' }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
+    if (!isFresh(payload)) {
+      return NextResponse.json({ available: false, reason: 'stale', updatedAt: snapshotTimestamp(payload.updatedAt) }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
     }
     return NextResponse.json(payload, { headers: { 'Cache-Control': 'no-store' } });
   } catch {

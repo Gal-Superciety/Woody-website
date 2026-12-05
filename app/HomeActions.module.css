@@ -1,0 +1,15 @@
+@media (max-width: 520px) {
+  .actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    margin-top: 21px;
+  }
+
+  .actions.actions a {
+    min-height: 44px;
+    min-width: 0;
+    padding: 11px 13px;
+    font-size: 11px;
+  }
+}
