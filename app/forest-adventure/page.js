@@ -116,16 +116,24 @@ function createCoinRush(level){
 }
 export default function ForestAdventure(){
  const canvas=useRef(null),game=useRef(null),sprite=useRef(null),smallDragonSprite=useRef(null),guardianDragonSprite=useRef(null),raf=useRef(null),arcade=useRef(null),audio=useRef(null);
+ const chapterHeading=useRef(null);
+ const restorePointerFocus=(button)=>{
+   const g=game.current;
+   if(button&&g&&!g.ended&&!g.paused&&(document.activeElement===button||document.activeElement===document.body)){
+     canvas.current?.focus({preventScroll:true});
+   }
+ };
  const [soundOn,setSoundOn]=useState(true);
  const [profileReady,setProfileReady]=useState(false);
  const [playerName,setPlayerName]=useState('');
  const [playerWallet,setPlayerWallet]=useState('');
  const [syncStatus,setSyncStatus]=useState('loading');
- const toggleSound=()=>{
+ const toggleSound=e=>{
    const next=!soundOn;setSoundOn(next);audio.current?.setEnabled(next);
    const g=game.current;
    if(next&&g&&!g.ended&&!g.paused)audio.current?.start(g.level);
    try{localStorage.setItem('woody:forest:sound',next?'on':'off');}catch{}
+   restorePointerFocus(e.detail>0?e.currentTarget:null);
  };
  useEffect(()=>{
    audio.current=createForestAudio();
@@ -134,7 +142,8 @@ export default function ForestAdventure(){
  },[]);
  const [fullScreen,setFullScreen]=useState(false);
  const [screenHint,setScreenHint]=useState('');
- const enterFullscreen=async()=>{
+ const enterFullscreen=async e=>{
+   const pointerButton=e.detail>0?e.currentTarget:null;
    setScreenHint('');
    try{
      if(!document.fullscreenElement){
@@ -142,6 +151,7 @@ export default function ForestAdventure(){
        await arcade.current.requestFullscreen();try{await screen.orientation?.lock?.('landscape');}catch{}
      }else await document.exitFullscreen?.();
    }catch{setScreenHint('Full screen is unavailable in this browser. You can still play here.');}
+   finally{restorePointerFocus(pointerButton);}
  };
  useEffect(()=>{
    const onChange=()=>setFullScreen(Boolean(document.fullscreenElement));
@@ -242,10 +252,15 @@ export default function ForestAdventure(){
    g.paused=false;g.keys=EMPTY_KEYS();audio.current?.start(g.level);setMode('playing');
    canvas.current?.focus({preventScroll:true});
  },[]);
- const goToChapters=()=>{
+ const goToChapters=async()=>{
    const level=game.current?.level||selectedLevel;
    setSelectedLevel(level);setHud(initialHud(LEVELS[level-1].seconds));
+   if(document.fullscreenElement===arcade.current){
+     try{await document.exitFullscreen();}
+     catch{setScreenHint('Exit full screen to return to base camp.');return;}
+   }
    game.current=null;audio.current?.stop();setMode('ready');
+   chapterHeading.current?.focus();
  };
  const togglePause=()=>game.current?.paused?resume():pause();
  useEffect(()=>{
@@ -255,11 +270,13 @@ export default function ForestAdventure(){
  },[]);
  useEffect(()=>{
   const key=(e,down)=>{
-   const g=game.current;if(!g||g.ended||e.altKey||e.ctrlKey||e.metaKey)return;
-   if(e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,button,a,[contenteditable="true"]'))return;
+   const g=game.current;if(!g||g.ended)return;
+   // A key can be released on a different element from the one that received it.
+   // Filter new presses, never releases: otherwise movement can get stuck.
+   if(down&&(e.altKey||e.ctrlKey||e.metaKey||e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,button,a,[contenteditable]:not([contenteditable="false"])')))return;
    if(down&&!e.repeat&&e.code==='KeyP'){e.preventDefault();if(g.paused)resume();else pause();return;}
    if(g.paused)return;
-   if(['ArrowLeft','ArrowRight','ArrowUp','Space','KeyA','KeyD','KeyW','KeyF'].includes(e.code))e.preventDefault();
+   if(down&&['ArrowLeft','ArrowRight','ArrowUp','Space','KeyA','KeyD','KeyW','KeyF'].includes(e.code))e.preventDefault();
    if(['ArrowLeft','KeyA'].includes(e.code))g.keys.left=down;
    if(['ArrowRight','KeyD'].includes(e.code))g.keys.right=down;
    if(['ArrowUp','Space','KeyW'].includes(e.code))g.keys.jump=down;
@@ -606,7 +623,7 @@ export default function ForestAdventure(){
     {screenHint&&<p className="forest-screen-hint" role="status">{screenHint}</p>}
    </section>
    <section className="forest-basecamp" aria-label="Chapters and records">
-     <div className="forest-section-heading"><div><p className="forest-kicker">BASE CAMP</p><h2>Choose your trail</h2></div><div className="forest-best"><Icon name="star"/><span>PERSONAL BEST<strong>{best.toLocaleString()}</strong></span></div></div>
+     <div className="forest-section-heading"><div><p className="forest-kicker">BASE CAMP</p><h2 ref={chapterHeading} tabIndex={-1}>Choose your trail</h2></div><div className="forest-best"><Icon name="star"/><span>PERSONAL BEST<strong>{best.toLocaleString()}</strong></span></div></div>
      <div className="forest-chapter-grid">{LEVELS.map((level,i)=>{
        const number=i+1,locked=number>unlocked,active=number===chapter;
        return <button key={level.name} className="forest-chapter-card" type="button" data-tone={level.tone} aria-pressed={active} disabled={locked||mode==='playing'||mode==='paused'||mode==='won'}
