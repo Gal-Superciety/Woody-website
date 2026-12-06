@@ -5,6 +5,7 @@ import { renderForest2D } from './renderer2d.mjs';
 import { createDragonGuardian, createSmallDragon, dragonVolley, hitDragon } from './dragons.mjs';
 import Leaderboard from './Leaderboard';
 import ForestPlayerGate from './ForestPlayerGate';
+import './forest-arcade.css';
 import {
  EMPTY_FOREST_PROGRESS, cacheForestDeviceProgress, enqueueForestRun, flushForestRuns,
  importUnclaimedForestLegacy, mergeForestRecords, readForestDeviceProgress,
@@ -13,11 +14,28 @@ import {
 
 const W = 960, H = 540, WORLD = 7900, FLOOR = 456;
 const LEVELS=[
- {name:'The Enchanted Forest',difficulty:'EASY',start:65,end:2550,seconds:90},
- {name:'The Dangerous Woods',difficulty:'MEDIUM',start:2950,end:5500,seconds:78},
- {name:'Shadow WOODY Kingdom',difficulty:'HARD',start:5980,end:WORLD-90,seconds:95}
+ {name:'The Enchanted Forest',difficulty:'Easy',tone:'moss',start:65,end:2550,seconds:90},
+ {name:'The Dangerous Woods',difficulty:'Medium',tone:'ember',start:2950,end:5500,seconds:78},
+ {name:'Shadow WOODY Kingdom',difficulty:'Hard',tone:'violet',start:5980,end:WORLD-90,seconds:95}
 ];
 const ROUND_SECONDS=LEVELS[0].seconds;
+const EMPTY_KEYS=()=>({left:false,right:false,jump:false,shoot:false});
+const clockText=value=>Math.floor(value/60)+':'+String(value%60).padStart(2,'0');
+const initialHud=(seconds=ROUND_SECONDS)=>({score:0,lives:3,progress:0,boost:0,ammo:0,remaining:seconds,notice:''});
+const ICONS={
+ left:'M15 5l-7 7 7 7',right:'M9 5l7 7-7 7',jump:'M5 15l7-7 7 7M12 8v12',
+ fire:'M12 22c-4 0-7-3-7-7 0-3 2-5 4-7 0 2 1 3 2 3 1-3 3-5 3-8 3 3 5 7 5 11 0 5-3 8-7 8Z',
+ sound:'M3 9v6h4l5 4V5L7 9H3ZM16 9a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10',
+ mute:'M3 9v6h4l5 4V5L7 9H3Zm13 1 5 5m0-5-5 5',
+ fullscreen:'M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6',
+ pause:'M9 5v14m6-14v14',play:'m8 5 12 7-12 7V5Z',
+ lock:'M6 10V8a6 6 0 0 1 12 0v2m-13 0h14v11H5z',
+ clock:'M12 7v5l3 2m6-2a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z',
+ heart:'M12 20S3 14 3 8.5a4.5 4.5 0 0 1 9-1 4.5 4.5 0 0 1 9 1C21 14 12 20 12 20Z',
+ star:'m12 3 2.4 5.7 6.1.5-4.7 4 1.4 6-5.2-3.2-5.2 3.2 1.4-6-4.7-4 6.1-.5L12 3Z',
+};
+function Icon({name}){return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[name]}/></svg>;}
+
 const solids = [
   {x:0,y:FLOOR,w:620,h:120},{x:760,y:FLOOR,w:570,h:120},
   {x:1440,y:FLOOR,w:590,h:120},{x:2140,y:FLOOR,w:620,h:120},
@@ -82,7 +100,7 @@ function createGame(level=1){
  return {level,config,player:{...START,x:config.start},coins:coinPositions.map(([x,y])=>({x,y,taken:false})),
  enemies:enemyPositions.map((x,i)=>createSmallDragon(x,i*1.8,level)),
  guardian:createDragonGuardian(level),
- keys:{left:false,right:false,jump:false,shoot:false},camera:Math.max(0,config.start-180),score:0,lives:3,checkpoint:config.start,
+ keys:EMPTY_KEYS(),paused:false,camera:Math.max(0,config.start-180),score:0,lives:3,checkpoint:config.start,
  powerups:powerups.map(([x,y])=>({x,y,taken:false})),moving:movingPlatforms.map(v=>({...v,currentY:v.y})),
  crumble:crumblePositions.map(v=>({...v,triggered:false,timer:0,fallen:false})),
  logs:logPositions.map(v=>({...v,y:FLOOR-v.h})),
@@ -96,16 +114,30 @@ export default function ForestAdventure(){
  const canvas=useRef(null),game=useRef(null),sprite=useRef(null),smallDragonSprite=useRef(null),guardianDragonSprite=useRef(null),raf=useRef(null),arcade=useRef(null),audio=useRef(null);
  const [soundOn,setSoundOn]=useState(true);
  const [profileReady,setProfileReady]=useState(false);
+ const [playerName,setPlayerName]=useState('');
  const [playerWallet,setPlayerWallet]=useState('');
  const [syncStatus,setSyncStatus]=useState('loading');
- const toggleSound=()=>{const next=!soundOn;setSoundOn(next);audio.current?.setEnabled(next);};
- useEffect(()=>{audio.current=createForestAudio();return()=>{audio.current?.dispose();audio.current=null;};},[]);
+ const toggleSound=()=>{
+   const next=!soundOn;setSoundOn(next);audio.current?.setEnabled(next);
+   const g=game.current;
+   if(next&&g&&!g.ended&&!g.paused)audio.current?.start(g.level);
+   try{localStorage.setItem('woody:forest:sound',next?'on':'off');}catch{}
+ };
+ useEffect(()=>{
+   audio.current=createForestAudio();
+   try{if(localStorage.getItem('woody:forest:sound')==='off'){audio.current.setEnabled(false);setSoundOn(false);}}catch{}
+   return()=>{audio.current?.dispose();audio.current=null;};
+ },[]);
  const [fullScreen,setFullScreen]=useState(false);
+ const [screenHint,setScreenHint]=useState('');
  const enterFullscreen=async()=>{
+   setScreenHint('');
    try{
-     if(!document.fullscreenElement){await arcade.current?.requestFullscreen?.();try{await screen.orientation?.lock?.('landscape');}catch{}}
-     else await document.exitFullscreen?.();
-   }catch{ /* Browser may disallow orientation lock; responsive layout still works. */ }
+     if(!document.fullscreenElement){
+       if(!arcade.current?.requestFullscreen){setScreenHint('Full screen is unavailable in this browser. Rotate your phone for a wider view.');return;}
+       await arcade.current.requestFullscreen();try{await screen.orientation?.lock?.('landscape');}catch{}
+     }else await document.exitFullscreen?.();
+   }catch{setScreenHint('Full screen is unavailable in this browser. You can still play here.');}
  };
  useEffect(()=>{
    const onChange=()=>setFullScreen(Boolean(document.fullscreenElement));
@@ -120,7 +152,7 @@ export default function ForestAdventure(){
  const [legacyStatus,setLegacyStatus]=useState('idle');
  const best=progress.best_score,unlocked=progress.unlocked_level;
  const records={times:progress.best_times,bossWins:progress.boss_wins};
- const [mode,setMode]=useState('ready'),[hud,setHud]=useState({score:0,lives:3,time:0,progress:0,boost:0,ammo:0,remaining:ROUND_SECONDS,notice:''});
+ const [mode,setMode]=useState('ready'),[hud,setHud]=useState(()=>initialHud());
  const applyProgress=useCallback((wallet,incoming)=>{
    if(!incoming||wallet!==walletRef.current)return;
    const next=cacheForestDeviceProgress(localStorage,wallet,mergeForestRecords(progressRef.current,incoming));
@@ -186,7 +218,26 @@ export default function ForestAdventure(){
    const timer=setInterval(heartbeat,45_000);
    return()=>clearInterval(timer);
  },[profileReady,playerWallet,mode]);
- const start=useCallback((level=selectedLevel)=>{audio.current?.setBoss(false);audio.current?.start(level);game.current=createGame(level);setHud({score:0,lives:3,time:0,progress:0,boost:0,ammo:0,remaining:LEVELS[level-1].seconds,notice:''});setMode('playing');},[selectedLevel]);
+ const start=useCallback((level=selectedLevel)=>{
+   setSelectedLevel(level);audio.current?.setBoss(false);audio.current?.start(level);game.current=createGame(level);
+   setHud(initialHud(LEVELS[level-1].seconds));setMode('playing');
+   canvas.current?.focus({preventScroll:true});
+ },[selectedLevel]);
+ const pause=useCallback(()=>{
+   const g=game.current;if(!g||g.ended||g.paused)return;
+   g.keys=EMPTY_KEYS();g.player.jumpHeld=false;g.paused=true;audio.current?.stop();setMode('paused');
+ },[]);
+ const resume=useCallback(()=>{
+   const g=game.current;if(!g||g.ended||!g.paused)return;
+   g.paused=false;g.keys=EMPTY_KEYS();audio.current?.start(g.level);setMode('playing');
+   canvas.current?.focus({preventScroll:true});
+ },[]);
+ const goToChapters=()=>{
+   const level=game.current?.level||selectedLevel;
+   setSelectedLevel(level);setHud(initialHud(LEVELS[level-1].seconds));
+   game.current=null;audio.current?.stop();setMode('ready');
+ };
+ const togglePause=()=>game.current?.paused?resume():pause();
  useEffect(()=>{
    const img=new Image();img.src='/woody-adventure-sprite.svg';img.onload=()=>{sprite.current=img;};
    const smallDragon=new Image();smallDragon.src='/forest-dragon-small.svg';smallDragon.onload=()=>{smallDragonSprite.current=smallDragon;};
@@ -194,7 +245,10 @@ export default function ForestAdventure(){
  },[]);
  useEffect(()=>{
   const key=(e,down)=>{
-   const g=game.current;if(!g)return;
+   const g=game.current;if(!g||g.ended||e.altKey||e.ctrlKey||e.metaKey)return;
+   if(e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,button,a,[contenteditable="true"]'))return;
+   if(down&&!e.repeat&&e.code==='KeyP'){e.preventDefault();if(g.paused)resume();else pause();return;}
+   if(g.paused)return;
    if(['ArrowLeft','ArrowRight','ArrowUp','Space','KeyA','KeyD','KeyW','KeyF'].includes(e.code))e.preventDefault();
    if(['ArrowLeft','KeyA'].includes(e.code))g.keys.left=down;
    if(['ArrowRight','KeyD'].includes(e.code))g.keys.right=down;
@@ -202,11 +256,14 @@ export default function ForestAdventure(){
    if(e.code==='KeyF')g.keys.shoot=down;
   };
   const kd=e=>key(e,true),ku=e=>key(e,false);
+  const visibility=()=>{if(document.hidden)pause();};
   window.addEventListener('keydown',kd);window.addEventListener('keyup',ku);
-  const blur=()=>{if(game.current)game.current.keys={left:false,right:false,jump:false,shoot:false};};
-  window.addEventListener('blur',blur);
-  return ()=>{window.removeEventListener('keydown',kd);window.removeEventListener('keyup',ku);window.removeEventListener('blur',blur);};
- },[]);
+  window.addEventListener('blur',pause);document.addEventListener('visibilitychange',visibility);
+  return ()=>{
+    window.removeEventListener('keydown',kd);window.removeEventListener('keyup',ku);
+    window.removeEventListener('blur',pause);document.removeEventListener('visibilitychange',visibility);
+  };
+ },[pause,resume]);
  useEffect(()=>{
   if(!profileReady)return;
   const ctx=canvas.current?.getContext('2d');if(!ctx)return;
@@ -221,7 +278,7 @@ export default function ForestAdventure(){
    if(canvas.current&&canvas.current.width!==viewW)canvas.current.width=viewW;
    const dt=Math.min((now-previous)/1000||0,.035);previous=now;
    const g=game.current;
-   if(g&&!g.ended){
+   if(g&&!g.ended&&!g.paused){
     const p=g.player,oldBottom=p.y+p.h;
     g.elapsed+=dt;g.remaining=Math.max(0,g.remaining-dt);p.invuln=Math.max(0,p.invuln-dt);
     if(g.remaining<=0){
@@ -439,20 +496,23 @@ export default function ForestAdventure(){
         });
       }
     }
-    if(uiClock>.12){setHud({score:g.score,lives:g.lives,time:Math.floor(g.elapsed),progress:Math.min(100,Math.floor((p.x-g.config.start)/(g.config.end-g.config.start)*100)),boost:p.doubleJump,ammo:p.flame,remaining:Math.ceil(g.remaining),notice:g.elapsed<g.noticeUntil?g.notice:''});uiClock=0;}
+    if(g.ended||uiClock>.12){setHud({score:g.score,lives:g.lives,progress:g.won?100:Math.max(0,Math.min(100,Math.floor((p.x-g.config.start)/(g.config.end-g.config.start)*100))),boost:p.doubleJump,ammo:p.flame,remaining:Math.ceil(g.remaining),notice:g.elapsed<g.noticeUntil?g.notice:''});uiClock=0;}
    }
-   const cam=g?.camera||0,clock=g?.elapsed||now/1000;
+   const cam=g?.camera||0,clock=g?.elapsed??now/1000;
    renderForest2D(ctx,{g,cam,viewW,H,WORLD,FLOOR,solids,clock,sprite:sprite.current,smallDragonSprite:smallDragonSprite.current,guardianDragonSprite:guardianDragonSprite.current});
    raf.current=requestAnimationFrame(draw);
   };
   raf.current=requestAnimationFrame(draw);
   return()=>{alive=false;cancelAnimationFrame(raf.current);};
  },[profileReady,playerWallet,saveResult,applyProgress]);
- const press=(key,down)=>{if(game.current)game.current.keys[key]=down;};
- const button=(key,label)=>(
-   <button type="button" aria-label={label} onPointerDown={e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);press(key,true);}}
-    onPointerUp={()=>press(key,false)} onPointerCancel={()=>press(key,false)}
-    className="woody-control min-w-0 flex-1 select-none rounded-xl border border-emerald-300/25 bg-gradient-to-b from-emerald-800 to-emerald-950 px-2 py-3 text-xs font-black uppercase tracking-wide text-white shadow-[inset_0_1px_0_rgba(255,255,255,.12),0_8px_22px_rgba(0,0,0,.25)] transition hover:border-emerald-200/60 active:scale-[.98] active:bg-orange-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200 touch-none sm:px-5 sm:py-4 sm:text-base">{label}</button>
+ const press=(key,down)=>{const g=game.current;if(g&&!g.paused&&!g.ended)g.keys[key]=down;};
+ const control=(key,label)=>(
+   <button type="button" aria-label={label} disabled={mode!=='playing'}
+     onPointerDown={e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);press(key,true);}}
+     onPointerUp={()=>press(key,false)} onPointerCancel={()=>press(key,false)} onLostPointerCapture={()=>press(key,false)}
+     onKeyDown={e=>{if(e.code==='Space'||e.code==='Enter'){e.preventDefault();press(key,true);}}}
+     onKeyUp={e=>{if(e.code==='Space'||e.code==='Enter')press(key,false);}} onBlur={()=>press(key,false)}
+     className={'forest-control forest-control--'+key}><Icon name={key==='shoot'?'fire':key}/><span>{label}</span></button>
  );
  if(!profileReady)return <div className="mx-auto max-w-6xl px-2 py-3 md:px-8 md:py-8">
    <ForestPlayerGate onReady={profile=>{
@@ -464,63 +524,72 @@ export default function ForestAdventure(){
      setProgress(cached);
      setHasLegacy(Boolean(readUnclaimedForestLegacy(localStorage,wallet)));
      setPlayerWallet(wallet);
+     setPlayerName(profile.username||'Explorer');
      setProfileReady(true);
    }} />
    <Leaderboard />
  </div>;
- return <main className="woody-page mx-auto max-w-6xl px-2 py-3 md:px-8 md:py-8">
-   <section className="woody-intro relative mb-4 overflow-hidden rounded-[28px] border border-emerald-300/20 bg-[radial-gradient(ellipse_at_90%_10%,rgba(34,211,153,.16),transparent_38%),linear-gradient(120deg,#041b1a,#0b2131_70%,#111827)] p-5 shadow-[0_18px_60px_rgba(0,0,0,.22)] sm:p-7 md:mb-6 md:p-8">
-    <div aria-hidden="true" className="pointer-events-none absolute -right-8 -top-10 h-48 w-48 rounded-full border border-emerald-200/10 sm:h-64 sm:w-64" />
-    <div className="relative flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-     <div className="min-w-0">
-      <div className="flex flex-wrap items-center gap-2 text-[10px] font-black uppercase tracking-[.24em] text-emerald-300 sm:text-xs"><span>WOODY ARCADE</span><span className="text-white/25">/</span><span>FOREST ADVENTURE</span></div>
-      <div className="mt-3 flex flex-wrap items-center gap-3">
-       <h1 className="text-2xl font-black tracking-tight text-white sm:text-4xl md:text-5xl">{LEVELS[game.current?.level-1||selectedLevel-1].name}</h1>
-       <span className="rounded-full border border-amber-200/20 bg-amber-300/10 px-3 py-1 text-[10px] font-black uppercase tracking-[.16em] text-amber-200">{LEVELS[game.current?.level-1||selectedLevel-1].difficulty}</span>
+ const chapter=mode==='ready'?selectedLevel:(game.current?.level||selectedLevel);
+ const current=LEVELS[chapter-1],runEnded=mode==='won'||mode==='over';
+ const danger=mode==='playing'&&hud.remaining<=20;
+ return <main className="forest-page">
+   <header className="forest-titlebar">
+     <div><p className="forest-kicker">WOODY ARCADE <span>/</span> PLATFORMER</p><h1>Forest Adventure</h1></div>
+     <div className="forest-profile"><span className="forest-profileDot" aria-hidden="true"/><div><span>PLAYER</span><strong>{playerName}</strong></div><a href="#leaderboard">Rankings <span aria-hidden="true">↗</span></a></div>
+   </header>
+   <section ref={arcade} aria-label="Forest Adventure game" className="forest-arcade" data-active={mode!=='ready'} data-tone={current.tone}>
+    <div className="forest-toolbar">
+      <div className="forest-chapter"><span className="forest-chapterNumber">{String(chapter).padStart(2,'0')}</span><div><span>CHAPTER {chapter} / {LEVELS.length}</span><strong>{current.name}</strong></div></div>
+      <div className="forest-metrics">
+        <div><Icon name="star"/><span>SCORE</span><strong>{hud.score.toLocaleString()}</strong></div>
+        <div><Icon name="heart"/><span>LIVES</span><strong>{hud.lives}</strong></div>
+        <div data-danger={danger}><Icon name="clock"/><span>TIME</span><strong>{clockText(mode==='ready'?current.seconds:hud.remaining)}</strong></div>
       </div>
-      <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-200/80 sm:text-base">Explore the woods, collect WOODY coins and reach the portal. Dodge dragons, jump over fallen logs and keep an eye on the clock.</p>
-     </div>
-     <div className="grid min-w-0 grid-cols-3 gap-2 lg:min-w-[280px]">
-      {[[String(LEVELS.length).padStart(2,'0'),'LEVELS'],[best.toLocaleString(),'PERSONAL BEST'],['FREE','NO ENTRY FEE']].map(([value,label])=><div key={label} className="rounded-2xl border border-white/10 bg-black/20 px-2 py-3 text-center sm:px-3"><strong className="block text-lg font-black text-emerald-200 sm:text-xl">{value}</strong><span className="mt-1 block text-[8px] font-bold uppercase tracking-[.14em] text-slate-400 sm:text-[9px]">{label}</span></div>)}
-     </div>
+      <div className="forest-tools">
+        <button type="button" onClick={togglePause} disabled={mode!=='playing'&&mode!=='paused'} aria-label={mode==='paused'?'Resume game':'Pause game'} title={mode==='paused'?'Resume (P)':'Pause (P)'}><Icon name={mode==='paused'?'play':'pause'}/></button>
+        <button type="button" onClick={toggleSound} aria-label={soundOn?'Mute game sounds':'Enable game sounds'} title={soundOn?'Mute':'Enable sound'}><Icon name={soundOn?'sound':'mute'}/></button>
+        <button type="button" onClick={enterFullscreen} aria-label={fullScreen?'Exit full screen':'Enter full screen'} title={fullScreen?'Exit full screen':'Full screen'}><Icon name="fullscreen"/></button>
+      </div>
     </div>
-   </section>
-   <section ref={arcade} className="woody-arcade overflow-hidden rounded-2xl border border-emerald-400/30 bg-slate-950 p-1.5 shadow-[0_0_50px_rgba(16,185,129,.12)] md:rounded-3xl md:p-4">
-    <div className="woody-hud mb-1.5 flex flex-wrap items-center gap-1 text-[10px] font-bold text-white/90 sm:mb-3 sm:gap-3 sm:text-sm">
-      <button type="button" onClick={toggleSound} aria-label={soundOn?'Mute game sounds':'Enable game sounds'} className="woody-sound rounded-lg border border-cyan-300/50 bg-cyan-900/70 px-2 py-1.5 text-white">{soundOn?'🔊 SOUND':'🔇 MUTED'}</button>
-      <button type="button" onClick={enterFullscreen} className="woody-fullscreen rounded-lg border border-orange-300/60 bg-orange-600/70 px-2 py-1.5 text-white">{fullScreen?'⤢ EXIT FULLSCREEN':'⛶ FULLSCREEN'}</button>
-      <span className="rounded-full bg-violet-500/30 px-2 py-1">LEVEL {game.current?.level||selectedLevel} / 3</span>
-      <span className="rounded-full bg-amber-500/20 px-2 py-1">✦ {hud.score} POINTS</span>
-      <span className="rounded-full bg-rose-500/20 px-2 py-1">♥ {hud.lives} LIVES</span>
-      <span className="woody-secondary rounded-full bg-orange-500/20 px-2 py-1">★ {best} BEST</span>
-      <span className="rounded-full bg-cyan-500/20 px-2 py-1">✦ {hud.boost||0} DOUBLE JUMPS</span>
-      <span className="rounded-full bg-orange-500/20 px-2 py-1">🔥 {hud.ammo||0} FIREBALLS</span>
-      <span className="woody-secondary rounded-full bg-sky-500/20 px-2 py-1">◷ {hud.time}s</span>
-      <span aria-live="polite" className={hud.remaining<=20?"rounded-full bg-red-600 px-2 py-1 text-white animate-pulse":"rounded-full bg-emerald-500/20 px-2 py-1"}>⏳ {Math.floor(hud.remaining/60)}:{String(hud.remaining%60).padStart(2,"0")} LEFT</span>
-      <span className="woody-secondary rounded-full bg-emerald-500/20 px-2 py-1">MAP {hud.progress}%</span>
-    </div>
-    <div className="woody-stage relative mx-auto w-full overflow-hidden rounded-xl">
-      {mode==="playing"&&hud.notice&&<div role="status" className="pointer-events-none absolute left-1/2 top-6 z-10 w-max max-w-[90%] -translate-x-1/2 rounded-xl border-2 border-orange-300 bg-red-950/95 px-5 py-3 text-center text-sm font-black text-white shadow-xl md:text-xl">{hud.notice}</div>}
-      {mode==="playing"&&hud.remaining<=20&&<div className="pointer-events-none absolute right-3 top-3 z-10 rounded-lg bg-red-700/95 px-3 py-2 text-sm font-black text-white animate-pulse">HURRY UP!</div>}
-      <canvas ref={canvas} width={W} height={H} aria-label="WOODY Forest Adventure playable level" className="woody-canvas block aspect-[16/9] w-full"/>
-      {mode!=='playing'&&<div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/70 px-4 text-center">
-        {mode==='won'&&game.current?.level===3&&<div className="mb-1 text-4xl drop-shadow-[0_0_20px_rgba(251,191,36,.85)] animate-bounce" aria-label="Forest Conqueror trophy">🏆✨</div>}
-        <h2 className="text-xl font-black text-orange-200 md:text-4xl">{mode==='won'?(game.current?.level===3?'FOREST CONQUEROR!':'LEVEL COMPLETE!'):mode==='over'?'GAME OVER':'CHOOSE YOUR LEVEL'}</h2>
-        <p className="mt-1 max-w-md text-xs text-white/80 sm:mt-3 sm:text-sm">{mode==='won'?(game.current?.level===3?'🏆 You defeated Shadow WOODY King!':'Portal reached! Next challenge unlocked.'):mode==='over'?'Try again — your unlocked levels and records are saved.':'Find crystals, collect coins and conquer the forest.'}</p>
-        {mode==='won'&&<div className="mt-2 flex flex-wrap justify-center gap-2 text-xs font-bold text-white"><span className="rounded-lg bg-amber-700/80 px-2 py-1">✦ {game.current?.score} POINTS</span><span className="rounded-lg bg-sky-800/80 px-2 py-1">⏱ {Math.ceil(game.current?.elapsed||0)}s</span><span className="rounded-lg bg-emerald-800/80 px-2 py-1">★ BEST {records.times[game.current?.level]??'—'}s</span></div>}
-        {mode==='ready'&&<div className="mt-2 text-xs text-amber-200">{records.bossWins>0?'🏆 FOREST CONQUEROR · '+records.bossWins+' victories':'🏆 Forest Conqueror trophy awaits'} · Best times: {LEVELS.map((_,i)=>'L'+(i+1)+' '+(records.times[i+1]??'—')+'s').join(' · ')}</div>}
-        {mode==='ready'&&<div className="mt-2 flex flex-wrap justify-center gap-2">{LEVELS.map((level,i)=><button key={level.name} type="button" disabled={i+1>unlocked} onClick={()=>setSelectedLevel(i+1)} className={'rounded-lg px-3 py-2 text-xs font-bold '+(selectedLevel===i+1?'bg-emerald-500 text-slate-950':'bg-slate-700 text-white')+' disabled:opacity-40'}>LEVEL {i+1} {i+1>unlocked?'🔒':''}</button>)}</div>}
-        <button onClick={()=>start(mode==='won'&&game.current?.level<3?game.current.level+1:selectedLevel)} className="mt-3 rounded-xl bg-orange-500 px-6 py-2 font-black text-white hover:bg-orange-400">{mode==='won'&&game.current?.level<3?'NEXT LEVEL':mode==='ready'?'START ADVENTURE':'PLAY AGAIN'}</button>
+    <div className="forest-stage">
+      <canvas ref={canvas} width={W} height={H} tabIndex={0} aria-label="WOODY Forest Adventure playable level" className="forest-canvas"/>
+      {mode==='playing'&&hud.notice&&<div role="status" className="forest-notice">{hud.notice}</div>}
+      {mode!=='playing'&&<div className="forest-overlay">
+        <div className="forest-overlay-card">
+          <p className="forest-kicker">{mode==='paused'?'RUN ON HOLD':runEnded?'RUN REPORT':current.difficulty+' · '+clockText(current.seconds)+' LIMIT'}</p>
+          <h2>{mode==='paused'?'Take a breather.':mode==='won'?(chapter===3?'Forest conqueror.':'Portal reached.'):mode==='over'?'Run complete.':current.name}</h2>
+          {runEnded&&<p className="forest-recap">{game.current?.score.toLocaleString()} points <span>·</span> {clockText(Math.ceil(game.current?.elapsed||0))} elapsed</p>}
+          {mode==='paused'&&<p className="forest-recap">Your timer is paused.</p>}
+          <div className="forest-overlay-actions">
+            <button type="button" className="forest-primary" onClick={mode==='paused'?resume:()=>start(mode==='won'&&chapter<3?chapter+1:chapter)}>
+              <Icon name="play"/>{mode==='paused'?'Resume run':mode==='won'&&chapter<3?'Next chapter':runEnded?'Play again':'Start adventure'}
+            </button>
+            {runEnded&&<button type="button" className="forest-subtle" onClick={goToChapters}>Chapter select</button>}
+          </div>
+        </div>
       </div>}
     </div>
-    <div className="woody-controls mt-2 grid grid-cols-2 gap-2 sm:mt-4">
-      <div className="flex min-w-0 gap-1.5">{button('left','◀ LEFT')}{button('right','RIGHT ▶')}</div>
-      <div className="flex min-w-0 gap-1.5">{button('shoot','🔥 FIRE')}{button('jump','▲ JUMP')}</div>
+    <div className="forest-run-strip" aria-label="Run details">
+      <div className="forest-journey"><span>Trail progress</span><progress max="100" value={mode==='ready'?0:hud.progress} aria-label="Trail progress"/><span>{mode==='ready'?0:hud.progress}%</span></div>
+      <div className="forest-power"><span><Icon name="jump"/><strong>{hud.boost}</strong> Double jumps</span><span><Icon name="fire"/><strong>{hud.ammo}</strong> Fireballs</span></div>
     </div>
-    <p role="status" className="mt-3 text-xs font-semibold text-emerald-200/80">
-      {syncStatus==='saving'?'Saving your game to WOODY Gaming…':syncStatus==='saved'?'Game saved to your profile.':syncStatus==='pending'?'Cloud sync unavailable. Finished games are queued on this device for retry.':syncStatus==='loading'?'Syncing your saved profile…':'Progress sync enabled for this profile.'}
-    </p>
-    <p className="woody-help mt-4 text-xs text-white/60">Keyboard: A / D or ← / → to move · SPACE / ↑ / W to jump · F to shoot. Mobile: hold the buttons. Amber fire orbs grant five fireballs; shoot dragons from a distance. Blue crystals grant three mid-air double jumps. Jump over logs and stumps: touching them costs one life and returns you to the last checkpoint. Cracked platforms collapse 0.85 seconds after you land. Beat the clock: Level 1 has 1:30, Level 2 has 1:18, and Level 3 has 1:35. Time-out costs a life and restarts the current level; enemies and water return you to the last checkpoint. Coins are in-game points only. Progress and records are backed up to your player profile after a finished game. Offline results remain queued on this device.</p>
+    <div className="forest-controls" aria-label="Game controls">
+      <div>{control('left','Left')}{control('right','Right')}</div><div>{control('shoot','Fire')}{control('jump','Jump')}</div>
+    </div>
+    {screenHint&&<p className="forest-screen-hint" role="status">{screenHint}</p>}
+   </section>
+   <section className="forest-basecamp" aria-label="Chapters and records">
+     <div className="forest-section-heading"><div><p className="forest-kicker">BASE CAMP</p><h2>Choose your trail</h2></div><div className="forest-best"><Icon name="star"/><span>PERSONAL BEST<strong>{best.toLocaleString()}</strong></span></div></div>
+     <div className="forest-chapter-grid">{LEVELS.map((level,i)=>{
+       const number=i+1,locked=number>unlocked,active=number===chapter;
+       return <button key={level.name} className="forest-chapter-card" type="button" data-tone={level.tone} aria-pressed={active} disabled={locked||mode==='playing'||mode==='paused'}
+         onClick={()=>{game.current=null;setSelectedLevel(number);setHud(initialHud(level.seconds));setMode('ready');}}>
+         <span className="forest-card-top"><span>CHAPTER {String(number).padStart(2,'0')}</span>{locked?<Icon name="lock"/>:<span>{level.difficulty}</span>}</span>
+         <strong>{level.name}</strong><span className="forest-card-foot">{locked?'Locked':records.times[number]?'Best '+clockText(records.times[number]):'Time limit '+clockText(level.seconds)}</span>
+       </button>;
+     })}</div>
+     <div className="forest-bottom"><p role="status" className="forest-sync" data-sync={syncStatus}><span aria-hidden="true"/>{syncStatus==='saving'?'Saving your run…':syncStatus==='saved'?'Run saved to your profile':syncStatus==='pending'?'Cloud sync unavailable. Finished runs are queued on this device.':syncStatus==='loading'?'Syncing your player profile…':'Progress sync enabled'}</p>{records.bossWins>0&&<span className="forest-trophy">🏆 Forest Conqueror · {records.bossWins} victories</span>}</div>
+     <details className="forest-guide"><summary>How to play</summary><div><p><strong>Keyboard:</strong> A / D or ← / → to move; Space / ↑ / W to jump; F to fire; P to pause. <strong>Touch:</strong> hold the on-screen controls.</p><p>Collect coins for points and reach the portal before time runs out. Blue crystals give three double jumps; amber orbs give five fireballs. Jump over logs and stumps and move quickly off cracked platforms.</p><p>Time-out costs one life and restarts the chapter. Public scores are for casual play, not prizes.</p></div></details>
    </section>
    {hasLegacy&&<section aria-label="Older device progress" className="mt-4 rounded-xl border border-amber-300/20 bg-amber-950/25 p-4 text-sm text-amber-100">
      <p>Found older records on this browser that are not linked to a wallet. Import them only if they belong to this player. This does not add past runs to the public rankings.</p>
@@ -530,85 +599,6 @@ export default function ForestAdventure(){
      {legacyStatus==='failed'&&<p role="status" className="mt-2">Import could not be confirmed. Retry with this same profile.</p>}
    </section>}
    <Leaderboard />
-   <p className="woody-footer mt-4 text-center text-xs text-white/50">WOODY Forest Adventure · Season 1. Three levels, one final boss. Unlocked levels and personal records are saved to your player profile after finished games; the browser keeps an offline copy.</p>
-   <style jsx global>{`
-     /* Keep all four touch buttons and the stage visible together on a phone. */
-     @media (max-width: 900px) and (orientation: landscape) and (max-height: 600px) {
-       .woody-page { max-width: none !important; padding: 0 !important; }
-       .woody-intro, .woody-help, .woody-footer, .woody-secondary { display: none !important; }
-       .woody-arcade { display: flex; flex-direction: column; height: 100dvh; width: 100%; border-radius: 0; padding: 3px 8px max(3px,env(safe-area-inset-bottom)); }
-       .woody-hud { flex: 0 0 auto; margin-bottom: 2px; gap: 3px; font-size: 10px; }
-       .woody-hud > span { padding: 2px 6px; }
-       .woody-stage { width: min(100%, calc((100dvh - 95px) * 16 / 9)); flex: 1 1 auto; min-height: 0; aspect-ratio: 16 / 9; }
-       .woody-canvas { width: 100%; height: 100%; object-fit: contain; }
-       .woody-controls { flex: 0 0 45px; margin-top: 3px; gap: 14px; }
-       .woody-control { padding: 6px 8px; font-size: 14px; }
-       body:has(.woody-page) { overflow: hidden; }
-     }
-     /* Mobile browsers may report >900 CSS px in landscape, so do not gate
-        the playable layout on max-width. Pin the arcade to the VISUAL viewport:
-        the site's navigation and browser chrome no longer push controls away. */
-     @media (orientation: landscape) and (pointer: coarse) {
-       .woody-arcade {
-         position: fixed !important; inset: 0 !important; z-index: 99999 !important;
-         box-sizing: border-box !important; display: flex !important;
-         flex-direction: column !important; align-items: center !important;
-         width: 100vw !important; height: 100dvh !important;
-         max-width: none !important; margin: 0 !important;
-         padding: 2px max(8px,env(safe-area-inset-right)) max(3px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left)) !important;
-         border-radius: 0 !important; overflow: hidden !important;
-         background: #020617 !important;
-       }
-       .woody-arcade .woody-help, .woody-arcade .woody-secondary { display:none !important; }
-       .woody-arcade .woody-hud {
-         align-self: stretch !important; display: flex !important;
-         flex-wrap: nowrap !important; justify-content: center !important;
-         flex: 0 0 29px !important; min-height: 0 !important;
-         margin: 0 0 2px !important; gap: 4px !important;
-         overflow: hidden !important; font-size: 10px !important;
-       }
-       .woody-arcade .woody-hud > span { padding: 3px 6px !important; white-space: nowrap !important; }
-       .woody-arcade .woody-sound { flex-shrink:0 !important; padding:3px 6px !important; font-size:10px !important; }
-       .woody-arcade .woody-fullscreen { flex-shrink: 0 !important; padding: 3px 6px !important; font-size: 10px !important; }
-       .woody-arcade .woody-stage {
-         flex: 1 1 0 !important; min-height: 0 !important;
-         width: 100% !important;
-         max-width: 100% !important; aspect-ratio: auto !important;
-         margin: 0 auto !important; overflow: hidden !important;
-       }
-       .woody-arcade .woody-canvas {
-         display: block !important; width: 100% !important;
-         height: 100% !important; aspect-ratio: auto !important;
-         object-fit: contain !important;
-       }
-       .woody-arcade .woody-controls {
-         align-self: stretch !important; width: 100% !important;
-         flex: 0 0 54px !important; min-height: 0 !important;
-         display: grid !important; grid-template-columns: 1fr 1fr !important;
-         margin: 3px 0 0 !important; gap: 12px !important;
-       }
-       .woody-arcade .woody-controls > div { min-width: 0 !important; gap: 8px !important; }
-       .woody-arcade .woody-control {
-         min-width: 0 !important; height: 100% !important;
-         padding: 4px 5px !important; font-size: 14px !important;
-         line-height: 1 !important; border-radius: 12px !important;
-       }
-       .woody-arcade:fullscreen { inset: 0 !important; }
-     }
-     @media (max-width: 600px) and (orientation: portrait) {
-       .woody-intro { padding: 10px; margin-bottom: 6px; }
-       .woody-intro h1 { font-size: 20px; margin-top: 2px; }
-       .woody-intro p { display: none; }
-       .woody-secondary, .woody-help, .woody-footer { display: none; }
-       .woody-arcade { padding: 4px; }
-       .woody-control { padding: 12px 4px; font-size: 13px; }
-     }
-     .woody-arcade:fullscreen { display:flex; flex-direction:column; width:100vw; height:100dvh; padding:4px 8px max(4px,env(safe-area-inset-bottom)); border-radius:0; }
-     .woody-arcade:fullscreen .woody-help, .woody-arcade:fullscreen .woody-secondary { display:none; }
-     .woody-arcade:fullscreen .woody-hud { flex:0 0 auto; gap:3px; margin-bottom:3px; }
-     .woody-arcade:fullscreen .woody-stage { flex:1 1 auto; min-height:0; width:100%; aspect-ratio:auto; }
-     .woody-arcade:fullscreen .woody-canvas { width:100%; height:100%; aspect-ratio:auto; object-fit:contain; }
-     .woody-arcade:fullscreen .woody-controls { flex:0 0 48px; margin-top:3px; }
-   `}</style>
+   <p className="forest-footer">WOODY Forest Adventure · Three chapters, one final guardian.</p>
  </main>;
 }
