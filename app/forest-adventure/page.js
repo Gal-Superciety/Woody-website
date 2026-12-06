@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createForestAudio } from './audio';
+import { CHASE_START, CHASE_LIP, CHASE_EXIT, createDragonChase, dragonChaseSurfaces, stepDragonChase } from './dragonChase.mjs';
 import { renderForest2D } from './renderer2d.mjs';
 import { FOREST_CHAPTER_COUNT, FOREST_SHADOW_BOSS_CHAPTER } from '../lib/forestCampaignLimits.mjs';
 import { CAMPAIGN as LEVELS, FOREST_FLOOR as FLOOR, LEGACY_WATER, NEW_MAPS, bonusMedal, coinRushConfig, stepCoinRush } from './campaign.mjs';
@@ -55,6 +56,9 @@ const solids = [
   {x:6200,y:286,w:90,h:17},{x:6300,y:246,w:90,h:17},{x:6660,y:300,w:92,h:17},
   {x:7500,y:270,w:90,h:17},{x:7620,y:230,w:90,h:17}
 ];
+// Replace the final bank with two short breakaway spans in chapter two only.
+const chaseTerrain=solids.filter(s=>s.x!==4790).map(s=>s.x===4620?{...s,w:CHASE_LIP-s.x}:s);
+const chaseWater=LEGACY_WATER.map(([a,b])=>b===CHASE_EXIT?[CHASE_LIP,b]:[a,b]);
 const coinPositions = [
   [350,323],[410,323],[585,254],[642,254],[825,405],[900,310],
   [1150,264],[1210,264],[1515,312],[1580,312],[1770,249],[1850,249],
@@ -95,14 +99,15 @@ const overlap=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
 function createGame(level=1){
  const config=LEVELS[level-1],map=NEW_MAPS[level];
  const inChapter=x=>x>=config.start-80&&x<=config.end+110;
- return {level,config,art:config.art,world:map?.world||WORLD,solids:map?.solids||solids,waterGaps:map?.waterGaps||LEGACY_WATER,checkpointXs:config.checkpoints,
- player:{...START,x:config.start},coins:(map?.coins||coinPositions.filter(([x])=>inChapter(x))).map(([x,y])=>({x,y,taken:false})),
- enemies:(map?.dragons||enemyPositions.filter(inChapter)).map((x,i)=>createSmallDragon(x,i*1.8,level)),
- guardian:createDragonGuardian(level),
+ const chase=level===2?createDragonChase(FLOOR):null;
+ return {level,config,chase,art:config.art,world:map?.world||WORLD,solids:chase?chaseTerrain:map?.solids||solids,waterGaps:chase?chaseWater:map?.waterGaps||LEGACY_WATER,checkpointXs:chase?[CHASE_START]:config.checkpoints,
+ player:{...START,x:config.start},coins:(map?.coins||coinPositions.filter(([x])=>inChapter(x)).map(([x,y])=>chase&&x===4830?[x,414]:[x,y])).map(([x,y])=>({x,y,taken:false})),
+ enemies:(map?.dragons||enemyPositions.filter(x=>inChapter(x)&&(!chase||x<CHASE_START))).map((x,i)=>createSmallDragon(x,i*1.8,level)),
+ guardian:chase?null:createDragonGuardian(level),
  keys:EMPTY_KEYS(),paused:false,camera:Math.max(0,config.start-180),score:0,lives:3,checkpoint:config.start,
  powerups:(map?.boosts||powerups.filter(([x])=>inChapter(x))).map(([x,y])=>({x,y,taken:false})),moving:(map?.moving||movingPlatforms.filter(v=>inChapter(v.x))).map(v=>({...v,currentY:v.y})),
- crumble:(map?.crumble||crumblePositions.filter(v=>inChapter(v.x))).map(v=>({...v,triggered:false,timer:0,fallen:false})),
- logs:(map?.logs||logPositions.filter(v=>inChapter(v.x))).map(v=>({...v,y:FLOOR-v.h})),
+ crumble:(map?.crumble||crumblePositions.filter(v=>inChapter(v.x)&&(!chase||v.x!==5140))).map(v=>({...v,triggered:false,timer:0,fallen:false})),
+ logs:(map?.logs||logPositions.filter(v=>inChapter(v.x)&&(!chase||v.x!==4890))).map(v=>({...v,y:FLOOR-v.h})),
  flames:(map?.flames||flamePickups.filter(([x])=>inChapter(x))).map(([x,y])=>({x,y,taken:false})),shots:[],
  shadows:level===3?[{x:6250,origin:6250,hp:2,last:0},{x:6790,origin:6790,hp:2,last:0},{x:7380,origin:7380,hp:2,last:0}]:[],
  boss:map?.boss?{...map.boss}:level===3?{x:7680,y:FLOOR-75,w:65,h:75,hp:10,maxHp:10,last:0,alive:true}:null,
@@ -233,13 +238,13 @@ export default function ForestAdventure(){
    return()=>clearInterval(timer);
  },[profileReady,playerWallet,mode]);
  const start=useCallback((level=selectedLevel)=>{
-   setSelectedLevel(level);audio.current?.setBoss(false);audio.current?.start(level);game.current=createGame(level);
+   setSelectedLevel(level);audio.current?.setBoss(false);audio.current?.setChase(false);audio.current?.start(level);game.current=createGame(level);
    setHud(initialHud(LEVELS[level-1].seconds));setMode('playing');
    canvas.current?.focus({preventScroll:true});
  },[selectedLevel]);
  const startBonus=()=>{
    const level=game.current?.level||selectedLevel;
-   audio.current?.setBoss(false);audio.current?.start(level);
+   audio.current?.setBoss(false);audio.current?.setChase(false);audio.current?.start(level);
    game.current=createCoinRush(level);setHud(initialHud(game.current.remaining));setMode('playing');
    canvas.current?.focus({preventScroll:true});
  };
@@ -324,6 +329,7 @@ export default function ForestAdventure(){
       // Time-out is the only hazard that ignores checkpoints. Keep earned score,
       // collected coins, crystals and defeated enemies, but restart the map.
       audio.current?.play('hit');g.lives--;g.timeouts++;g.checkpoint=g.config.start;g.remaining=g.config.seconds;
+      if(g.chase){g.chase=createDragonChase(FLOOR);audio.current?.setChase(false);}
       g.crumble=g.crumble.map(v=>({...v,triggered:false,timer:0,fallen:false}));
       p.x=g.config.start;p.y=START.y;p.vx=0;p.vy=0;p.ground=false;p.jumps=0;p.jumpHeld=false;
       p.invuln=1.5;g.camera=Math.max(0,g.config.start-180);g.keys.jump=false;g.keys.shoot=false;g.shots=[];
@@ -353,7 +359,7 @@ export default function ForestAdventure(){
     for(const platform of g.crumble){
       if(platform.triggered&&!platform.fallen){platform.timer+=dt;if(platform.timer>=0.85)platform.fallen=true;}
     }
-    for(const s of [...g.solids,...g.moving.map(v=>({...v,y:v.currentY})),...g.crumble.filter(v=>!v.fallen)]){
+    for(const s of [...g.solids,...(g.chase?dragonChaseSurfaces(g.chase):[]),...g.moving.map(v=>({...v,y:v.currentY})),...g.crumble.filter(v=>!v.fallen)]){
      if(p.x+p.w>s.x+5&&p.x<s.x+s.w-5&&oldBottom<=s.y+9&&p.y+p.h>=s.y&&p.vy>=0){
        p.y=s.y-p.h;p.vy=0;p.ground=true;p.jumps=0;
        if('triggered' in s&&!s.triggered){s.triggered=true;s.timer=0;}
@@ -409,6 +415,7 @@ export default function ForestAdventure(){
         dragon.x=dragon.origin+Math.sin(g.elapsed*.72+dragon.phase)*18;
         dragon.y=dragon.baseY+Math.sin(g.elapsed*1.25+dragon.phase)*6;
       }
+      if(g.chase?.status==='running')continue;
       const volley=dragonVolley(dragon,p.x,g.elapsed);dragon.lastShot=volley.lastShot;
       g.enemyShots.push(...volley.shots);
     }
@@ -506,12 +513,36 @@ export default function ForestAdventure(){
         }
       }
     }
-    if(p.y>H+150&&!g.ended){audio.current?.play('hit');g.lives--;if(g.lives<=0){g.ended=true;setMode('over');audio.current?.play('over');audio.current?.stop();}else{p.x=g.checkpoint;p.y=FLOOR-p.h;p.vy=0;p.jumps=0;p.ground=false;}}
-    if(!g.ended&&p.x>=g.config.end-155&&(!g.config.needsBoss||g.bossCleared)){
+    if(g.chase?.status==='running'&&p.x===g.checkpoint&&p.invuln===1.5){
+      g.chase=createDragonChase(FLOOR);audio.current?.setChase(false);
+    }
+    const chaseEvent=g.chase&&!g.ended?stepDragonChase(g.chase,p.x,dt,p.ground):null;
+    if(chaseEvent==='started'){
+      g.checkpoint=Math.max(g.checkpoint,CHASE_START);g.enemyShots=[];
+      g.notice='DRAGON CHASE · KEEP MOVING AND JUMP THE GAPS';g.noticeUntil=g.elapsed+4;
+      audio.current?.play('roar');audio.current?.setChase(true);
+    }else if(chaseEvent==='escaped'){
+      g.checkpoint=CHASE_EXIT;
+      g.notice='BRIDGE CLEARED · REACH THE PORTAL';g.noticeUntil=g.elapsed+3;
+      audio.current?.setChase(false);
+    }
+    const chaseFall=Boolean(g.chase?.status==='running'&&p.y>H+65);
+    if(!g.ended&&(p.y>H+150||chaseEvent==='caught'||chaseFall)){
+      audio.current?.play('hit');g.lives--;
+      if(chaseEvent==='caught'||chaseFall){
+        g.chase=createDragonChase(FLOOR);audio.current?.setChase(false);
+        g.keys.jump=false;
+      }
+      if(g.lives<=0){g.ended=true;setMode('over');audio.current?.play('over');audio.current?.stop();}
+      else{p.x=g.checkpoint;p.y=FLOOR-p.h;p.vy=0;p.jumps=0;p.ground=false;}
+    }
+    if(!g.ended&&p.x>=g.config.end-155&&(!g.chase||g.chase.status==='escaped')&&(!g.config.needsBoss||g.bossCleared)){
       g.ended=true;g.won=true;g.score+=500;audio.current?.play('win');audio.current?.stop();
       setMode('won');
     }
-    g.camera+=(Math.max(0,Math.min(g.world-viewW,p.x-viewW*.34))-g.camera)*Math.min(1,dt*5);
+    // Frame the pursuer and both jump landings instead of hiding the dragon off the left edge.
+    const chaseFraming=g.chase?.status==='running'?.55:.34;
+    g.camera+=(Math.max(0,Math.min(g.world-viewW,p.x-viewW*chaseFraming))-g.camera)*Math.min(1,dt*5);
     g.particles=g.particles.filter(v=>v.life>0);
     for(const v of g.particles){v.x+=v.vx*dt;v.y+=v.vy*dt;v.vy+=250*dt;v.life-=dt;}
     uiClock+=dt;
@@ -633,7 +664,7 @@ export default function ForestAdventure(){
        </button>;
      })}</div>
      <div className="forest-bottom"><p role="status" className="forest-sync" data-sync={syncStatus}><span aria-hidden="true"/>{syncStatus==='saving'?'Saving your run…':syncStatus==='saved'?'Run saved to your profile':syncStatus==='pending'?'Cloud sync unavailable. Finished runs are queued on this device.':syncStatus==='loading'?'Syncing your player profile…':'Progress sync enabled'}</p>{records.bossWins>0&&<span className="forest-trophy">🏆 Forest Conqueror · {records.bossWins} victories</span>}</div>
-     <details className="forest-guide"><summary>How to play</summary><div><p><strong>Keyboard:</strong> A / D or ← / → to move; Space / ↑ / W to jump; F to fire; P to pause. <strong>Touch:</strong> hold the on-screen controls.</p><p>Collect coins for points and reach the portal before time runs out. Blue crystals give three double jumps; amber orbs give five fireballs. Jump over logs and stumps and move quickly off cracked platforms.</p><p>A chapter timeout costs one life. After each chapter, collect coins against a shorter timer to earn a bonus medal. Bonus coins are not added to public scores.</p></div></details>
+     <details className="forest-guide"><summary>How to play</summary><div><p><strong>Keyboard:</strong> A / D or ← / → to move; Space / ↑ / W to jump; F to fire; P to pause. <strong>Touch:</strong> hold the on-screen controls.</p><p>Collect coins for points and reach the portal before time runs out. Blue crystals give three double jumps; amber orbs give five fireballs. Jump over logs and stumps and move quickly off cracked platforms.</p><p>A chapter timeout costs one life. After each chapter, collect coins against a shorter timer to earn a bonus medal. Bonus coins are not added to public scores.</p><p><strong>Chapter 2:</strong> when the dragon appears, keep moving and jump the two gaps in the rope bridge. If you fall, you can retry from the bridge checkpoint.</p></div></details>
    </section>
    {hasLegacy&&<section aria-label="Older device progress" className="mt-4 rounded-xl border border-amber-300/20 bg-amber-950/25 p-4 text-sm text-amber-100">
      <p>Found older records on this browser that are not linked to a wallet. Import them only if they belong to this player. This does not add past runs to the public rankings.</p>
