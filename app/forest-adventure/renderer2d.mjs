@@ -1,3 +1,4 @@
+import { drawDragonBridge, drawChasingDragon } from './dragonChaseArt.mjs';
 import { drawWoodyRunner } from './woodyRunner.mjs';
 import { biomeFor, paintBiome } from './biomes.mjs';
 // Original 2D side-scrolling art for WOODY Forest Adventure.
@@ -126,6 +127,7 @@ export function renderForest2D(ctx,{g,cam,viewW,H,WORLD,FLOOR,solids,clock,sprit
  const gaps=g?.waterGaps??[[620,760],[1330,1440],[2030,2140],[2760,2890],[3900,4020],[4480,4620],[5130,5280],[5690,5910],[6380,6550],[7080,7220]];
  for(const s of solids)drawTerrain(ctx,s,cam,viewW,FLOOR,style);
  for(const [a,b] of gaps)drawWater(ctx,a,b,cam,viewW,FLOOR,H,clock,style);
+ if(g?.chase)drawDragonBridge(ctx,g.chase,cam,viewW,FLOOR);
  for(const m of g?.moving||[])drawMovingPlatform(ctx,m,cam,clock);
  for(const c of g?.crumble||[]){if(c.fallen)continue;const wobble=c.triggered?Math.sin(clock*46)*3:0;ctx.save();ctx.translate(wobble,c.triggered?Math.sin(clock*37)*2:0);const x=c.x-cam,y=c.y;ctx.shadowColor='rgba(6,16,21,.4)';ctx.shadowBlur=8;ctx.fillStyle=c.triggered?'#805440':'#6e5140';ctx.fillRect(x,y,c.w,c.h);ctx.shadowBlur=0;ctx.fillStyle=c.triggered?'#e6ad75':'#b9db7a';ctx.fillRect(x,y,c.w,5);ctx.strokeStyle='#382f35';ctx.lineWidth=2;for(let xx=x+19;xx<x+c.w-8;xx+=25){ctx.beginPath();ctx.moveTo(xx,y+5);ctx.lineTo(xx-6,y+15);ctx.stroke();}ctx.restore();}
  for(const o of g?.logs||[])drawObstacle(ctx,o,cam,clock,FLOOR);
@@ -146,5 +148,6 @@ export function renderForest2D(ctx,{g,cam,viewW,H,WORLD,FLOOR,solids,clock,sprit
  if(g?.guardian?.alive){drawDragon(ctx,g.guardian,guardianDragonSprite,clock,cam,true);drawGuardianBar(ctx,g.guardian,clock,cam);}
  for(const s of g?.shadows||[]){if(s.hp<=0)continue;const x=s.x-cam;ctx.save();ctx.shadowColor='#c052ff';ctx.shadowBlur=17;ctx.fillStyle='#392257';ctx.beginPath();ctx.ellipse(x+22,FLOOR-28,22,28,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#ec55cb';ctx.beginPath();ctx.arc(x+14,FLOOR-38,4,0,Math.PI*2);ctx.arc(x+30,FLOOR-38,4,0,Math.PI*2);ctx.fill();ctx.restore();}
  if(g?.boss?.alive)drawBoss(ctx,g.boss,sprite,clock,cam);
+ if(g?.chase)drawChasingDragon(ctx,g.chase,cam,viewW,H,guardianDragonSprite,g.player.x);
  if(g?.player){drawShadow(ctx,g.player,g,cam,FLOOR,solids);drawWoodyRunner(ctx,g.player,clock,cam);}
 }
