@@ -102,7 +102,7 @@ function createGame(level=1){
  const chase=level===2?createDragonChase(FLOOR):null;
  return {level,config,chase,art:config.art,world:map?.world||WORLD,solids:chase?chaseTerrain:map?.solids||solids,waterGaps:chase?chaseWater:map?.waterGaps||LEGACY_WATER,checkpointXs:chase?[CHASE_START]:config.checkpoints,
  player:{...START,x:config.start},coins:(map?.coins||coinPositions.filter(([x])=>inChapter(x)).map(([x,y])=>chase&&x===4830?[x,414]:[x,y])).map(([x,y])=>({x,y,taken:false})),
- enemies:(map?.dragons||enemyPositions.filter(x=>inChapter(x)&&(!chase||x!==4800))).map((x,i)=>createSmallDragon(x,i*1.8,level)),
+ enemies:(map?.dragons||enemyPositions.filter(x=>inChapter(x)&&(!chase||x<CHASE_START))).map((x,i)=>createSmallDragon(x,i*1.8,level)),
  guardian:chase?null:createDragonGuardian(level),
  keys:EMPTY_KEYS(),paused:false,camera:Math.max(0,config.start-180),score:0,lives:3,checkpoint:config.start,
  powerups:(map?.boosts||powerups.filter(([x])=>inChapter(x))).map(([x,y])=>({x,y,taken:false})),moving:(map?.moving||movingPlatforms.filter(v=>inChapter(v.x))).map(v=>({...v,currentY:v.y})),
@@ -415,6 +415,7 @@ export default function ForestAdventure(){
         dragon.x=dragon.origin+Math.sin(g.elapsed*.72+dragon.phase)*18;
         dragon.y=dragon.baseY+Math.sin(g.elapsed*1.25+dragon.phase)*6;
       }
+      if(g.chase?.status==='running')continue;
       const volley=dragonVolley(dragon,p.x,g.elapsed);dragon.lastShot=volley.lastShot;
       g.enemyShots.push(...volley.shots);
     }
@@ -517,7 +518,7 @@ export default function ForestAdventure(){
     }
     const chaseEvent=g.chase&&!g.ended?stepDragonChase(g.chase,p.x,dt,p.ground):null;
     if(chaseEvent==='started'){
-      g.checkpoint=Math.max(g.checkpoint,CHASE_START);
+      g.checkpoint=Math.max(g.checkpoint,CHASE_START);g.enemyShots=[];
       g.notice='DRAGON CHASE · KEEP MOVING AND JUMP THE GAPS';g.noticeUntil=g.elapsed+4;
       audio.current?.play('roar');audio.current?.setChase(true);
     }else if(chaseEvent==='escaped'){
