@@ -60,8 +60,8 @@ export default function ForestPlayerGate({ onReady }) {
         <div className="forest-landing-copy">
           <p className="forest-kicker">WOODY ARCADE <span>/</span> PLATFORMER</p>
           <h1>Forest <em>Adventure</em></h1>
-          <p>Race through the woods, dodge dragons and reach the portal before time runs out.</p>
-          <div className="forest-landing-tags"><span>3 CHAPTERS</span><span>TOUCH + KEYBOARD</span><span>FREE TO PLAY</span></div>
+          <p>Explore five regions, outrun dragons and race the clock in a coin rush after each chapter.</p>
+          <div className="forest-landing-tags"><span>5 CHAPTERS</span><span>TOUCH + KEYBOARD</span><span>FREE TO PLAY</span></div>
           <a href="#leaderboard">View public rankings <span aria-hidden="true">↓</span></a>
         </div>
         <div className="forest-landing-art" aria-hidden="true"><Image src="/woody-hero.png" alt="" width={729} height={1024} priority sizes="(max-width: 680px) 140px, 250px" /></div>

@@ -104,3 +104,18 @@ test('successful cloud read is cached even when sending an offline run fails', a
   assert.equal(readForestDeviceProgress(device, 'wallet-a').best_score, 250);
   assert.equal(readPendingRuns(device).length, 1);
 });
+
+test('wallet cache preserves all five chapter records and safely upgrades an older chapter-3 clear', () => {
+  const device = storage();
+  cacheForestDeviceProgress(device, 'wallet-a', {
+    best_score: 140, unlocked_level: 3, best_times: { 3: 80 }, boss_wins: 2,
+  });
+  assert.equal(readForestDeviceProgress(device, 'wallet-a').unlocked_level, 4);
+  cacheForestDeviceProgress(device, 'wallet-a', {
+    best_score: 250, unlocked_level: 5, best_times: { 3: 90, 4: 120, 5: 160, 6: 5 }, boss_wins: 2,
+  });
+  assert.deepEqual(readForestDeviceProgress(device, 'wallet-a'), {
+    best_score: 250, unlocked_level: 5, best_times: { 3: 80, 4: 120, 5: 160 }, boss_wins: 2,
+  });
+  assert.deepEqual(readForestDeviceProgress(device, 'wallet-b'), EMPTY_FOREST_PROGRESS);
+});

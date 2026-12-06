@@ -2,6 +2,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createForestAudio } from './audio';
 import { renderForest2D } from './renderer2d.mjs';
+import { FOREST_CHAPTER_COUNT, FOREST_SHADOW_BOSS_CHAPTER } from '../lib/forestCampaignLimits.mjs';
+import { CAMPAIGN as LEVELS, FOREST_FLOOR as FLOOR, LEGACY_WATER, NEW_MAPS, bonusMedal, coinRushConfig, stepCoinRush } from './campaign.mjs';
 import { createDragonGuardian, createSmallDragon, dragonVolley, hitDragon } from './dragons.mjs';
 import Leaderboard from './Leaderboard';
 import ForestPlayerGate from './ForestPlayerGate';
@@ -12,12 +14,7 @@ import {
  readUnclaimedForestLegacy, restoreForestDeviceProgress,
 } from '../lib/forestPersistence.mjs';
 
-const W = 960, H = 540, WORLD = 7900, FLOOR = 456;
-const LEVELS=[
- {name:'The Enchanted Forest',difficulty:'Easy',tone:'moss',start:65,end:2550,seconds:90},
- {name:'The Dangerous Woods',difficulty:'Medium',tone:'ember',start:2950,end:5500,seconds:78},
- {name:'Shadow WOODY Kingdom',difficulty:'Hard',tone:'violet',start:5980,end:WORLD-90,seconds:95}
-];
+const W = 960, H = 540, WORLD = 7900;
 const ROUND_SECONDS=LEVELS[0].seconds;
 const EMPTY_KEYS=()=>({left:false,right:false,jump:false,shoot:false});
 const clockText=value=>Math.floor(value/60)+':'+String(value%60).padStart(2,'0');
@@ -96,19 +93,26 @@ const movingPlatforms = [{x:1280,y:348,w:106,h:17,range:65,phase:0},{x:2740,y:33
 const START = {x:65,y:FLOOR-58,vx:0,vy:0,w:43,h:58,ground:false,facing:1,invuln:0,jumps:0,doubleJump:0,flame:0,shotCooldown:0,jumpHeld:false};
 const overlap=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
 function createGame(level=1){
- const config=LEVELS[level-1];
- return {level,config,player:{...START,x:config.start},coins:coinPositions.map(([x,y])=>({x,y,taken:false})),
- enemies:enemyPositions.map((x,i)=>createSmallDragon(x,i*1.8,level)),
+ const config=LEVELS[level-1],map=NEW_MAPS[level];
+ const inChapter=x=>x>=config.start-80&&x<=config.end+110;
+ return {level,config,art:config.art,world:map?.world||WORLD,solids:map?.solids||solids,waterGaps:map?.waterGaps||LEGACY_WATER,checkpointXs:config.checkpoints,
+ player:{...START,x:config.start},coins:(map?.coins||coinPositions.filter(([x])=>inChapter(x))).map(([x,y])=>({x,y,taken:false})),
+ enemies:(map?.dragons||enemyPositions.filter(inChapter)).map((x,i)=>createSmallDragon(x,i*1.8,level)),
  guardian:createDragonGuardian(level),
  keys:EMPTY_KEYS(),paused:false,camera:Math.max(0,config.start-180),score:0,lives:3,checkpoint:config.start,
- powerups:powerups.map(([x,y])=>({x,y,taken:false})),moving:movingPlatforms.map(v=>({...v,currentY:v.y})),
- crumble:crumblePositions.map(v=>({...v,triggered:false,timer:0,fallen:false})),
- logs:logPositions.map(v=>({...v,y:FLOOR-v.h})),
- flames:flamePickups.map(([x,y])=>({x,y,taken:false})),shots:[],
+ powerups:(map?.boosts||powerups.filter(([x])=>inChapter(x))).map(([x,y])=>({x,y,taken:false})),moving:(map?.moving||movingPlatforms.filter(v=>inChapter(v.x))).map(v=>({...v,currentY:v.y})),
+ crumble:(map?.crumble||crumblePositions.filter(v=>inChapter(v.x))).map(v=>({...v,triggered:false,timer:0,fallen:false})),
+ logs:(map?.logs||logPositions.filter(v=>inChapter(v.x))).map(v=>({...v,y:FLOOR-v.h})),
+ flames:(map?.flames||flamePickups.filter(([x])=>inChapter(x))).map(([x,y])=>({x,y,taken:false})),shots:[],
  shadows:level===3?[{x:6250,origin:6250,hp:2,last:0},{x:6790,origin:6790,hp:2,last:0},{x:7380,origin:7380,hp:2,last:0}]:[],
- boss:level===3?{x:7680,y:FLOOR-75,w:65,h:75,hp:10,maxHp:10,last:0,alive:true}:null,
+ boss:map?.boss?{...map.boss}:level===3?{x:7680,y:FLOOR-75,w:65,h:75,hp:10,maxHp:10,last:0,alive:true}:null,
  enemyShots:[],bossCleared:false,
  elapsed:0,remaining:config.seconds,timeouts:0,notice:'',noticeUntil:0,ended:false,won:false,particles:[],last:0};
+}
+function createCoinRush(level){
+ const data=coinRushConfig(level);
+ return {...data,level,art:'bonus',bonus:true,waterGaps:[],checkpointXs:[],config:{start:0,end:data.world,seconds:data.seconds},
+  player:{...START,x:48,ground:true},keys:EMPTY_KEYS(),camera:0,elapsed:0,remaining:data.seconds,score:0,lives:3,particles:[],paused:false,ended:false};
 }
 export default function ForestAdventure(){
  const canvas=useRef(null),game=useRef(null),sprite=useRef(null),smallDragonSprite=useRef(null),guardianDragonSprite=useRef(null),raf=useRef(null),arcade=useRef(null),audio=useRef(null);
@@ -223,6 +227,12 @@ export default function ForestAdventure(){
    setHud(initialHud(LEVELS[level-1].seconds));setMode('playing');
    canvas.current?.focus({preventScroll:true});
  },[selectedLevel]);
+ const startBonus=()=>{
+   const level=game.current?.level||selectedLevel;
+   audio.current?.setBoss(false);audio.current?.start(level);
+   game.current=createCoinRush(level);setHud(initialHud(game.current.remaining));setMode('playing');
+   canvas.current?.focus({preventScroll:true});
+ };
  const pause=useCallback(()=>{
    const g=game.current;if(!g||g.ended||g.paused)return;
    g.keys=EMPTY_KEYS();g.player.jumpHeld=false;g.paused=true;audio.current?.stop();setMode('paused');
@@ -278,16 +288,28 @@ export default function ForestAdventure(){
    if(canvas.current&&canvas.current.width!==viewW)canvas.current.width=viewW;
    const dt=Math.min((now-previous)/1000||0,.035);previous=now;
    const g=game.current;
-   if(g&&!g.ended&&!g.paused){
+   if(g?.bonus&&!g.ended&&!g.paused){
+    stepCoinRush(g,dt,()=>audio.current?.play('coin'));
+    const p=g.player;
+    g.camera+=(Math.max(0,Math.min(g.world-viewW,p.x-viewW*.34))-g.camera)*Math.min(1,dt*5);
+    g.particles=g.particles.filter(v=>v.life>0);
+    for(const v of g.particles){v.x+=v.vx*dt;v.y+=v.vy*dt;v.vy+=250*dt;v.life-=dt;}
+    uiClock+=dt;
+    if(g.ended||uiClock>.1){
+      setHud({score:g.score,lives:3,progress:Math.round(100*g.score/g.coins.length),boost:0,ammo:0,remaining:Math.ceil(g.remaining),notice:''});
+      uiClock=0;
+    }
+    if(g.ended){audio.current?.play('win');audio.current?.stop();setMode('bonus-done');}
+   }else if(g&&!g.bonus&&!g.ended&&!g.paused){
     const p=g.player,oldBottom=p.y+p.h;
     g.elapsed+=dt;g.remaining=Math.max(0,g.remaining-dt);p.invuln=Math.max(0,p.invuln-dt);
     if(g.remaining<=0){
       // Time-out is the only hazard that ignores checkpoints. Keep earned score,
       // collected coins, crystals and defeated enemies, but restart the map.
       audio.current?.play('hit');g.lives--;g.timeouts++;g.checkpoint=g.config.start;g.remaining=g.config.seconds;
-      g.crumble=crumblePositions.map(v=>({...v,triggered:false,timer:0,fallen:false}));
+      g.crumble=g.crumble.map(v=>({...v,triggered:false,timer:0,fallen:false}));
       p.x=g.config.start;p.y=START.y;p.vx=0;p.vy=0;p.ground=false;p.jumps=0;p.jumpHeld=false;
-      p.invuln=1.5;g.camera=0;g.keys.jump=false;g.keys.shoot=false;g.shots=[];
+      p.invuln=1.5;g.camera=Math.max(0,g.config.start-180);g.keys.jump=false;g.keys.shoot=false;g.shots=[];
       g.notice=g.lives>0?'TIME UP! ONE LIFE LOST — BACK TO START':'TIME UP! GAME OVER';
       g.noticeUntil=g.elapsed+3;
       if(g.lives<=0){g.ended=true;setMode('over');audio.current?.play('over');audio.current?.stop();}
@@ -314,16 +336,13 @@ export default function ForestAdventure(){
     for(const platform of g.crumble){
       if(platform.triggered&&!platform.fallen){platform.timer+=dt;if(platform.timer>=0.85)platform.fallen=true;}
     }
-    for(const s of [...solids,...g.moving.map(v=>({...v,y:v.currentY})),...g.crumble.filter(v=>!v.fallen)]){
+    for(const s of [...g.solids,...g.moving.map(v=>({...v,y:v.currentY})),...g.crumble.filter(v=>!v.fallen)]){
      if(p.x+p.w>s.x+5&&p.x<s.x+s.w-5&&oldBottom<=s.y+9&&p.y+p.h>=s.y&&p.vy>=0){
        p.y=s.y-p.h;p.vy=0;p.ground=true;p.jumps=0;
        if('triggered' in s&&!s.triggered){s.triggered=true;s.timer=0;}
      }
     }
-    if(g.level===1&&p.x>2200)g.checkpoint=2200;
-    if(g.level===2&&p.x>4680)g.checkpoint=4700;
-    if(g.level===3&&p.x>6610)g.checkpoint=6610;
-    if(g.level===3&&p.x>7270)g.checkpoint=7310;
+    if(p.ground)for(const x of g.checkpointXs){if(p.x>=x&&x>g.checkpoint)g.checkpoint=x;}
     for(const power of g.powerups){
       if(!power.taken&&overlap(p,{x:power.x-18,y:power.y-18,w:36,h:36})){
         power.taken=true;audio.current?.play('power');p.doubleJump=Math.min(3,p.doubleJump+3);g.score+=100;
@@ -343,7 +362,7 @@ export default function ForestAdventure(){
       }
     }
     // Shadow soldiers and the king take fireball damage; the king has 3 attack phases.
-    if(g.level===3){
+    if(g.boss||g.shadows.length){
       for(const soldier of g.shadows){
         if(soldier.hp<=0)continue;
         soldier.x=soldier.origin+Math.sin(g.elapsed*1.7+soldier.origin)*35;
@@ -354,8 +373,8 @@ export default function ForestAdventure(){
       }
       const b=g.boss;
       if(b?.alive&&Math.abs(p.x-b.x)<650){audio.current?.setBoss(true);
-        const phase=b.hp<=3?3:b.hp<=5?2:1;
-        const cadence=phase===3?.68:phase===2?1.05:1.6;
+        const phase=b.hp<=Math.ceil(b.maxHp*.3)?3:b.hp<=Math.ceil(b.maxHp*.5)?2:1;
+        const cadence=(phase===3?.68:phase===2?1.05:1.6)*(g.level===5?.84:1);
         if(g.elapsed-b.last>cadence){
           b.last=g.elapsed;
           const dir=p.x<b.x?-1:1;
@@ -403,7 +422,7 @@ export default function ForestAdventure(){
           for(let i=0;i<36;i++)g.particles.push({x:g.guardian.x+g.guardian.w/2,y:g.guardian.y+g.guardian.h/2,vx:(Math.random()-.5)*360,vy:(Math.random()-.5)*300,life:1});
         }else{audio.current?.play('enemy');}
       }
-      if(g.level===3&&shot.life>0){
+      if((g.boss||g.shadows.length)&&shot.life>0){
         for(const soldier of g.shadows){
           if(soldier.hp>0&&overlap({x:shot.x-8,y:shot.y-8,w:16,h:16},{x:soldier.x,y:FLOOR-55,w:43,h:55})){
             soldier.hp--;shot.life=0;if(!soldier.hp){g.score+=150;audio.current?.play('enemy');}break;
@@ -412,17 +431,17 @@ export default function ForestAdventure(){
         const b=g.boss;
         if(shot.life>0&&b?.alive&&overlap({x:shot.x-8,y:shot.y-8,w:16,h:16},b)){
           b.hp--;shot.life=0;g.score+=35;
-          if(b.hp<=0){audio.current?.setBoss(false);audio.current?.play('boss');b.alive=false;g.bossCleared=true;g.score+=1000;g.notice='SHADOW WOODY KING DEFEATED!';g.noticeUntil=g.elapsed+4;}
+          if(b.hp<=0){audio.current?.setBoss(false);audio.current?.play('boss');b.alive=false;g.bossCleared=true;g.score+=1000;g.notice=(b.title||'SHADOW WOODY KING')+' DEFEATED!';g.noticeUntil=g.elapsed+4;}
         }
       }
-      if(solids.some(v=>overlap({x:shot.x-5,y:shot.y-5,w:10,h:10},v)))shot.life=0;
+      if(g.solids.some(v=>overlap({x:shot.x-5,y:shot.y-5,w:10,h:10},v)))shot.life=0;
     }
     g.shots=g.shots.filter(v=>v.life>0);
     // Keep both dragon and king encounters beatable if WOODY spends every flame orb.
     if(g.guardian?.alive&&p.x>g.guardian.x-90&&p.flame===0&&g.elapsed-(g.lastAmmoRefill||0)>7){
       p.flame=5;g.lastAmmoRefill=g.elapsed;g.notice='DRAGON ARENA: +5 FIREBALLS';g.noticeUntil=g.elapsed+1.8;
     }
-    if(g.level===3&&g.boss?.alive&&p.x>7480&&p.flame===0&&g.elapsed-(g.lastAmmoRefill||0)>7){
+    if(g.boss?.alive&&p.x>g.boss.x-200&&p.flame===0&&g.elapsed-(g.lastAmmoRefill||0)>7){
       p.flame=5;g.lastAmmoRefill=g.elapsed;
       g.notice='BOSS ARENA: +5 FIREBALLS';g.noticeUntil=g.elapsed+1.8;
     }
@@ -443,7 +462,7 @@ export default function ForestAdventure(){
       if(g.lives<=0){g.ended=true;setMode('over');audio.current?.play('over');audio.current?.stop();}
       else{p.x=g.checkpoint;p.y=FLOOR-p.h;p.vy=0;p.jumps=0;p.ground=false;}
     }
-    if(g.level===3&&!g.ended&&p.invuln===0){
+    if((g.boss||g.shadows.length)&&!g.ended&&p.invuln===0){
       for(const soldier of g.shadows){
         if(soldier.hp>0&&overlap(p,{x:soldier.x,y:FLOOR-55,w:43,h:55})){
           audio.current?.play('hit');g.lives--;p.invuln=1.5;
@@ -471,21 +490,20 @@ export default function ForestAdventure(){
       }
     }
     if(p.y>H+150&&!g.ended){audio.current?.play('hit');g.lives--;if(g.lives<=0){g.ended=true;setMode('over');audio.current?.play('over');audio.current?.stop();}else{p.x=g.checkpoint;p.y=FLOOR-p.h;p.vy=0;p.jumps=0;p.ground=false;}}
-    if(!g.ended&&p.x>=g.config.end-155&&(g.level!==3||g.bossCleared)){
+    if(!g.ended&&p.x>=g.config.end-155&&(!g.config.needsBoss||g.bossCleared)){
       g.ended=true;g.won=true;g.score+=500;audio.current?.play('win');audio.current?.stop();
-      if(g.level<3)setSelectedLevel(g.level+1);
       setMode('won');
     }
-    g.camera+=(Math.max(0,Math.min(WORLD-viewW,p.x-viewW*.34))-g.camera)*Math.min(1,dt*5);
+    g.camera+=(Math.max(0,Math.min(g.world-viewW,p.x-viewW*.34))-g.camera)*Math.min(1,dt*5);
     g.particles=g.particles.filter(v=>v.life>0);
     for(const v of g.particles){v.x+=v.vx*dt;v.y+=v.vy*dt;v.vy+=250*dt;v.life-=dt;}
     uiClock+=dt;
     if(g.ended){
       applyProgress(playerWallet,{
         best_score:g.score,
-        unlocked_level:g.won?Math.min(3,g.level+1):1,
+        unlocked_level:g.won?Math.min(FOREST_CHAPTER_COUNT,g.level+1):1,
         best_times:g.won?{[g.level]:Math.max(1,Math.ceil(g.elapsed))}:{},
-        boss_wins:progressRef.current.boss_wins+Number(g.won&&g.level===3),
+        boss_wins:progressRef.current.boss_wins+Number(g.won&&g.level===FOREST_SHADOW_BOSS_CHAPTER),
       });
       if(playerWallet&&!g.reported){
         g.reported=true;
@@ -499,7 +517,7 @@ export default function ForestAdventure(){
     if(g.ended||uiClock>.12){setHud({score:g.score,lives:g.lives,progress:g.won?100:Math.max(0,Math.min(100,Math.floor((p.x-g.config.start)/(g.config.end-g.config.start)*100))),boost:p.doubleJump,ammo:p.flame,remaining:Math.ceil(g.remaining),notice:g.elapsed<g.noticeUntil?g.notice:''});uiClock=0;}
    }
    const cam=g?.camera||0,clock=g?.elapsed??now/1000;
-   renderForest2D(ctx,{g,cam,viewW,H,WORLD,FLOOR,solids,clock,sprite:sprite.current,smallDragonSprite:smallDragonSprite.current,guardianDragonSprite:guardianDragonSprite.current});
+   renderForest2D(ctx,{g,cam,viewW,H,WORLD:g?.world||WORLD,FLOOR,solids:g?.solids||solids,clock,sprite:sprite.current,smallDragonSprite:smallDragonSprite.current,guardianDragonSprite:guardianDragonSprite.current});
    raf.current=requestAnimationFrame(draw);
   };
   raf.current=requestAnimationFrame(draw);
@@ -507,7 +525,7 @@ export default function ForestAdventure(){
  },[profileReady,playerWallet,saveResult,applyProgress]);
  const press=(key,down)=>{const g=game.current;if(g&&!g.paused&&!g.ended)g.keys[key]=down;};
  const control=(key,label)=>(
-   <button type="button" aria-label={label} disabled={mode!=='playing'}
+   <button type="button" aria-label={label} disabled={mode!=='playing'||(key==='shoot'&&game.current?.bonus)}
      onPointerDown={e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);press(key,true);}}
      onPointerUp={()=>press(key,false)} onPointerCancel={()=>press(key,false)} onLostPointerCapture={()=>press(key,false)}
      onKeyDown={e=>{if(e.code==='Space'||e.code==='Enter'){e.preventDefault();press(key,true);}}}
@@ -531,18 +549,25 @@ export default function ForestAdventure(){
  </div>;
  const chapter=mode==='ready'?selectedLevel:(game.current?.level||selectedLevel);
  const current=LEVELS[chapter-1],runEnded=mode==='won'||mode==='over';
- const danger=mode==='playing'&&hud.remaining<=20;
+ const bonus=Boolean(game.current?.bonus),bonusDone=mode==='bonus-done';
+ const bonusTotal=game.current?.bonus?game.current.coins.length:0;
+ const danger=mode==='playing'&&hud.remaining<=(bonus?5:20);
+ const done=chapter===FOREST_CHAPTER_COUNT;
+ const overlayLabel=mode==='paused'?'RUN ON HOLD':bonusDone?(done?'CAMPAIGN COMPLETE':'BONUS RESULTS'):mode==='won'?'CHAPTER COMPLETE':mode==='over'?'RUN REPORT':current.difficulty+' · '+clockText(current.seconds)+' LIMIT';
+ const overlayTitle=mode==='paused'?'Take a breather.':bonusDone?(done?'Stormcrown conquered.':bonusMedal(hud.score,bonusTotal)+' coin rush.'):mode==='won'?'Portal reached.':mode==='over'?'Run complete.':current.name;
+ const overlayAction=mode==='paused'?resume:mode==='won'?startBonus:bonusDone?(done?goToChapters:()=>start(chapter+1)):()=>start(chapter);
+ const overlayButton=mode==='paused'?'Resume run':mode==='won'?'Start coin rush':bonusDone?(done?'Back to base camp':'Continue to chapter '+(chapter+1)):mode==='over'?'Play again':'Start adventure';
  return <main className="forest-page">
    <header className="forest-titlebar">
      <div><p className="forest-kicker">WOODY ARCADE <span>/</span> PLATFORMER</p><h1>Forest Adventure</h1></div>
      <div className="forest-profile"><span className="forest-profileDot" aria-hidden="true"/><div><span>PLAYER</span><strong>{playerName}</strong></div><a href="#leaderboard">Rankings <span aria-hidden="true">↗</span></a></div>
    </header>
-   <section ref={arcade} aria-label="Forest Adventure game" className="forest-arcade" data-active={mode!=='ready'} data-tone={current.tone}>
+   <section ref={arcade} aria-label="Forest Adventure game" className="forest-arcade" data-active={mode!=='ready'} data-tone={bonus?'gold':current.tone}>
     <div className="forest-toolbar">
-      <div className="forest-chapter"><span className="forest-chapterNumber">{String(chapter).padStart(2,'0')}</span><div><span>CHAPTER {chapter} / {LEVELS.length}</span><strong>{current.name}</strong></div></div>
+      <div className="forest-chapter"><span className="forest-chapterNumber">{String(chapter).padStart(2,'0')}</span><div><span>{bonus?'BONUS ROUND':'CHAPTER '+chapter+' / '+FOREST_CHAPTER_COUNT}</span><strong>{bonus?'Coin Rush':current.name}</strong></div></div>
       <div className="forest-metrics">
-        <div><Icon name="star"/><span>SCORE</span><strong>{hud.score.toLocaleString()}</strong></div>
-        <div><Icon name="heart"/><span>LIVES</span><strong>{hud.lives}</strong></div>
+        <div><Icon name="star"/><span>{bonus?'COINS':'SCORE'}</span><strong>{bonus?hud.score+'/'+bonusTotal:hud.score.toLocaleString()}</strong></div>
+        <div><Icon name={bonus?'jump':'heart'}/><span>{bonus?'ROUND':'LIVES'}</span><strong>{bonus?chapter:hud.lives}</strong></div>
         <div data-danger={danger}><Icon name="clock"/><span>TIME</span><strong>{clockText(mode==='ready'?current.seconds:hud.remaining)}</strong></div>
       </div>
       <div className="forest-tools">
@@ -556,22 +581,24 @@ export default function ForestAdventure(){
       {mode==='playing'&&hud.notice&&<div role="status" className="forest-notice">{hud.notice}</div>}
       {mode!=='playing'&&<div className="forest-overlay">
         <div className="forest-overlay-card">
-          <p className="forest-kicker">{mode==='paused'?'RUN ON HOLD':runEnded?'RUN REPORT':current.difficulty+' · '+clockText(current.seconds)+' LIMIT'}</p>
-          <h2>{mode==='paused'?'Take a breather.':mode==='won'?(chapter===3?'Forest conqueror.':'Portal reached.'):mode==='over'?'Run complete.':current.name}</h2>
+          <p className="forest-kicker">{overlayLabel}</p>
+          <h2>{overlayTitle}</h2>
           {runEnded&&<p className="forest-recap">{game.current?.score.toLocaleString()} points <span>·</span> {clockText(Math.ceil(game.current?.elapsed||0))} elapsed</p>}
+          {mode==='won'&&<p className="forest-recap">Collect as many coins as you can before the bonus timer runs out.</p>}
+          {bonusDone&&<p className="forest-recap">{hud.score} / {bonusTotal} coins · {bonusMedal(hud.score,bonusTotal)}</p>}
           {mode==='paused'&&<p className="forest-recap">Your timer is paused.</p>}
           <div className="forest-overlay-actions">
-            <button type="button" className="forest-primary" onClick={mode==='paused'?resume:()=>start(mode==='won'&&chapter<3?chapter+1:chapter)}>
-              <Icon name="play"/>{mode==='paused'?'Resume run':mode==='won'&&chapter<3?'Next chapter':runEnded?'Play again':'Start adventure'}
+            <button type="button" className="forest-primary" onClick={overlayAction}>
+              <Icon name="play"/>{overlayButton}
             </button>
-            {runEnded&&<button type="button" className="forest-subtle" onClick={goToChapters}>Chapter select</button>}
+            {(mode==='over'||(bonusDone&&!done))&&<button type="button" className="forest-subtle" onClick={goToChapters}>Chapter select</button>}
           </div>
         </div>
       </div>}
     </div>
     <div className="forest-run-strip" aria-label="Run details">
-      <div className="forest-journey"><span>Trail progress</span><progress max="100" value={mode==='ready'?0:hud.progress} aria-label="Trail progress"/><span>{mode==='ready'?0:hud.progress}%</span></div>
-      <div className="forest-power"><span><Icon name="jump"/><strong>{hud.boost}</strong> Double jumps</span><span><Icon name="fire"/><strong>{hud.ammo}</strong> Fireballs</span></div>
+      <div className="forest-journey"><span>{bonus?'Coins found':'Trail progress'}</span><progress max="100" value={mode==='ready'?0:hud.progress} aria-label={bonus?'Coins found':'Trail progress'}/><span>{mode==='ready'?0:hud.progress}%</span></div>
+      <div className="forest-power">{bonus?<span>Bonus medals do not affect rankings</span>:<><span><Icon name="jump"/><strong>{hud.boost}</strong> Double jumps</span><span><Icon name="fire"/><strong>{hud.ammo}</strong> Fireballs</span></>}</div>
     </div>
     <div className="forest-controls" aria-label="Game controls">
       <div>{control('left','Left')}{control('right','Right')}</div><div>{control('shoot','Fire')}{control('jump','Jump')}</div>
@@ -582,14 +609,14 @@ export default function ForestAdventure(){
      <div className="forest-section-heading"><div><p className="forest-kicker">BASE CAMP</p><h2>Choose your trail</h2></div><div className="forest-best"><Icon name="star"/><span>PERSONAL BEST<strong>{best.toLocaleString()}</strong></span></div></div>
      <div className="forest-chapter-grid">{LEVELS.map((level,i)=>{
        const number=i+1,locked=number>unlocked,active=number===chapter;
-       return <button key={level.name} className="forest-chapter-card" type="button" data-tone={level.tone} aria-pressed={active} disabled={locked||mode==='playing'||mode==='paused'}
+       return <button key={level.name} className="forest-chapter-card" type="button" data-tone={level.tone} aria-pressed={active} disabled={locked||mode==='playing'||mode==='paused'||mode==='won'}
          onClick={()=>{game.current=null;setSelectedLevel(number);setHud(initialHud(level.seconds));setMode('ready');}}>
          <span className="forest-card-top"><span>CHAPTER {String(number).padStart(2,'0')}</span>{locked?<Icon name="lock"/>:<span>{level.difficulty}</span>}</span>
          <strong>{level.name}</strong><span className="forest-card-foot">{locked?'Locked':records.times[number]?'Best '+clockText(records.times[number]):'Time limit '+clockText(level.seconds)}</span>
        </button>;
      })}</div>
      <div className="forest-bottom"><p role="status" className="forest-sync" data-sync={syncStatus}><span aria-hidden="true"/>{syncStatus==='saving'?'Saving your run…':syncStatus==='saved'?'Run saved to your profile':syncStatus==='pending'?'Cloud sync unavailable. Finished runs are queued on this device.':syncStatus==='loading'?'Syncing your player profile…':'Progress sync enabled'}</p>{records.bossWins>0&&<span className="forest-trophy">🏆 Forest Conqueror · {records.bossWins} victories</span>}</div>
-     <details className="forest-guide"><summary>How to play</summary><div><p><strong>Keyboard:</strong> A / D or ← / → to move; Space / ↑ / W to jump; F to fire; P to pause. <strong>Touch:</strong> hold the on-screen controls.</p><p>Collect coins for points and reach the portal before time runs out. Blue crystals give three double jumps; amber orbs give five fireballs. Jump over logs and stumps and move quickly off cracked platforms.</p><p>Time-out costs one life and restarts the chapter. Public scores are for casual play, not prizes.</p></div></details>
+     <details className="forest-guide"><summary>How to play</summary><div><p><strong>Keyboard:</strong> A / D or ← / → to move; Space / ↑ / W to jump; F to fire; P to pause. <strong>Touch:</strong> hold the on-screen controls.</p><p>Collect coins for points and reach the portal before time runs out. Blue crystals give three double jumps; amber orbs give five fireballs. Jump over logs and stumps and move quickly off cracked platforms.</p><p>A chapter timeout costs one life. After each chapter, collect coins against a shorter timer to earn a bonus medal. Bonus coins are not added to public scores.</p></div></details>
    </section>
    {hasLegacy&&<section aria-label="Older device progress" className="mt-4 rounded-xl border border-amber-300/20 bg-amber-950/25 p-4 text-sm text-amber-100">
      <p>Found older records on this browser that are not linked to a wallet. Import them only if they belong to this player. This does not add past runs to the public rankings.</p>
@@ -599,6 +626,6 @@ export default function ForestAdventure(){
      {legacyStatus==='failed'&&<p role="status" className="mt-2">Import could not be confirmed. Retry with this same profile.</p>}
    </section>}
    <Leaderboard />
-   <p className="forest-footer">WOODY Forest Adventure · Three chapters, one final guardian.</p>
+   <p className="forest-footer">WOODY Forest Adventure · Five chapters and five coin rushes.</p>
  </main>;
 }

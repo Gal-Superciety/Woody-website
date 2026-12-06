@@ -1,70 +1,71 @@
 import { drawWoodyRunner } from './woodyRunner.mjs';
+import { biomeFor, paintBiome } from './biomes.mjs';
 // Original 2D side-scrolling art for WOODY Forest Adventure.
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 const polygon=(ctx,points,fill,stroke,width=1)=>{ctx.beginPath();ctx.moveTo(points[0][0],points[0][1]);for(let i=1;i<points.length;i++)ctx.lineTo(points[i][0],points[i][1]);ctx.closePath();ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke();}};
 const hash=n=>{const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x);};
-function tree(ctx,x,base,scale,clock,worldSeed=x){
+function tree(ctx,x,base,scale,clock,style,worldSeed=x){
  // Use a world-space seed for fixed geometry. Screen-space x moves with the
  // camera, so deriving tree height from it makes crowns flicker while scrolling.
- const sx=x, trunkH=(158+hash(Math.round(worldSeed))*85)*scale,tw=16*scale;
+ const sx=x, trunkH=(150+hash(Math.round(worldSeed))*73)*scale,tw=16*scale;
+ const canopy=style.sky[1]==='#7c4651'?['#793e45','#9b5654','#b56852','#683946','#915448']:['#21664c','#2b7c57','#409469','#1e5e49','#347d5c'];
  ctx.save();
  ctx.fillStyle='rgba(8,23,30,.25)';ctx.beginPath();ctx.ellipse(sx,base+3,38*scale,8*scale,0,0,Math.PI*2);ctx.fill();
  const wood=ctx.createLinearGradient(sx-tw,0,sx+tw,0);wood.addColorStop(0,'#352c32');wood.addColorStop(.35,'#72503c');wood.addColorStop(.7,'#503b34');wood.addColorStop(1,'#2f3036');
  polygon(ctx,[[sx-tw*.55,base],[sx-tw*.7,base-trunkH],[sx+tw*.55,base-trunkH],[sx+tw,base]],wood);
  ctx.strokeStyle='rgba(203,155,95,.42)';ctx.lineWidth=2*scale;ctx.beginPath();ctx.moveTo(sx-3*scale,base-14*scale);ctx.lineTo(sx-7*scale,base-trunkH+20*scale);ctx.stroke();
  for(const [dx,dy,rx,ry,col] of [
-   [-22,-trunkH-17,35,29,'#21664c'],[15,-trunkH-25,39,34,'#2b7c57'],[-3,-trunkH-53,33,31,'#409469'],[42,-trunkH-3,29,24,'#1e5e49'],[-43,-trunkH+2,28,25,'#347d5c']
+   [-22,-trunkH-17,35,29,canopy[0]],[15,-trunkH-25,39,34,canopy[1]],[-3,-trunkH-53,33,31,canopy[2]],[42,-trunkH-3,29,24,canopy[3]],[-43,-trunkH+2,28,25,canopy[4]]
  ]){ctx.fillStyle=col;ctx.beginPath();ctx.ellipse(sx+dx*scale,base+dy*scale,rx*scale,ry*scale,0,0,Math.PI*2);ctx.fill();}
- ctx.fillStyle='rgba(157,223,135,.3)';ctx.beginPath();ctx.ellipse(sx-6*scale,base-trunkH-49*scale,16*scale,9*scale,-.35,0,Math.PI*2);ctx.fill();
- const moteX=sx+Math.sin(clock*.8+x)*25*scale;ctx.shadowColor='#e8ffad';ctx.shadowBlur=10*scale;ctx.fillStyle='#d6f6a0';ctx.beginPath();ctx.arc(moteX,base-trunkH-32*scale,2.2*scale,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+ ctx.fillStyle=style.fog+'45';ctx.beginPath();ctx.ellipse(sx-6*scale,base-trunkH-49*scale,16*scale,9*scale,-.35,0,Math.PI*2);ctx.fill();
+ const moteX=sx+Math.sin(clock*.8+x)*25*scale;ctx.shadowColor=style.light;ctx.shadowBlur=6*scale;ctx.fillStyle=style.light;ctx.beginPath();ctx.arc(moteX,base-trunkH-32*scale,2.2*scale,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
  ctx.restore();
 }
-function background(ctx,cam,viewW,H,clock){
- const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#091a37');sky.addColorStop(.42,'#20516d');sky.addColorStop(.72,'#5c9a87');sky.addColorStop(1,'#a7c982');ctx.fillStyle=sky;ctx.fillRect(0,0,viewW,H);
- const sunX=viewW*.82,sunY=91+Math.sin(clock*.08)*4;ctx.save();ctx.shadowColor='#c9ffbd';ctx.shadowBlur=40;ctx.fillStyle='#d7f5b2';ctx.beginPath();ctx.arc(sunX,sunY,31,0,Math.PI*2);ctx.fill();ctx.restore();
- // Soft light columns make the canopy feel deep without obscuring the playfield.
- for(let i=0;i<5;i++){const x=((i*260-cam*.12)%(viewW+300)+viewW+300)%(viewW+300)-100;const beam=ctx.createLinearGradient(x,130,x+90,360);beam.addColorStop(0,'rgba(203,244,185,.11)');beam.addColorStop(1,'rgba(203,244,185,0)');ctx.fillStyle=beam;ctx.beginPath();ctx.moveTo(x,125);ctx.lineTo(x+55,125);ctx.lineTo(x+165,365);ctx.lineTo(x+28,365);ctx.fill();}
- for(let layer=0;layer<3;layer++){
-  const par=[.12,.22,.34][layer],base=[365,383,405][layer],step=[390,315,245][layer],offset=(cam*par)%step;
-  ctx.fillStyle=['#244e66','#1b5b58','#164a3d'][layer];
-  for(let i=-2;i<Math.ceil(viewW/step)+3;i++){
-   const x=i*step-offset;
-   ctx.beginPath();ctx.moveTo(x-90,base);ctx.bezierCurveTo(x+25,base-65,x+75,base-140+layer*20,x+step*.48,base-185+layer*29);ctx.bezierCurveTo(x+step*.83,base-105,x+step+35,base-70,x+step+115,base);ctx.closePath();ctx.fill();
+function drawTerrain(ctx,s,cam,viewW,FLOOR,style){
+ const x=s.x-cam,y=s.y,w=s.w,h=s.h,ground=y>=FLOOR-1;
+ if(x+w<-18||x>viewW+18||h<=0||w<=0)return;
+ const left=Math.max(x,-16),right=Math.min(x+w,viewW+16),length=right-left;
+ const dirt=ctx.createLinearGradient(0,y,0,y+h);
+ dirt.addColorStop(0,style.earth[0]);dirt.addColorStop(1,style.earth[1]);ctx.fillStyle=dirt;ctx.fillRect(left,y,length,h);
+ const edge=Math.min(11,h);
+ const lip=ctx.createLinearGradient(0,y,0,y+edge);lip.addColorStop(0,style.lip[0]);lip.addColorStop(.36,style.lip[1]);lip.addColorStop(1,style.lip[2]);ctx.fillStyle=lip;ctx.fillRect(left,y,length,edge);
+ ctx.fillStyle=style.lip[0];ctx.fillRect(left,y,length,Math.min(1.7,h));
+ if(h<=12)return;
+ ctx.save();ctx.beginPath();ctx.rect(left,y+edge,length,h-edge);ctx.clip();
+ ctx.fillStyle=style.lip[1]+'55';ctx.fillRect(left,y+12,length,1.3);
+ const step=ground?52:39,first=s.x+Math.max(0,Math.floor((left-x)/step))*step;
+ for(let wx=first;wx<s.x+w&&wx-cam<right+step;wx+=step){
+  const k=hash(wx),sx=wx-cam,dy=y+17+k*Math.min(26,h*.47),d=11+k*11;
+  polygon(ctx,[[sx-6,dy+5],[sx,dy-1],[sx+d,dy-2],[sx+d+5,dy+4],[sx+d*.6,dy+9]],k>.65?style.lip[1]+'55':style.earth[1]+'65');
+  if(h>44){ctx.strokeStyle=style.lip[2]+'66';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(sx,dy+20);ctx.lineTo(sx+d*.7,dy+17);ctx.lineTo(sx+d+13,dy+21);ctx.stroke();}
+  if(k>.82&&style.feature==='vault'){ctx.fillStyle=style.light+'62';ctx.fillRect(sx+7,dy+2,3,2);}
+ }
+ if(!ground){ctx.fillStyle=style.earth[1]+'a8';ctx.fillRect(left,y+h-4,length,4);}
+ ctx.restore();
+}
+function drawWater(ctx,a,b,cam,viewW,FLOOR,H,clock,style){
+ const x=a-cam,w=b-a;if(x+w<-20||x>viewW+20||w<=0||H<=FLOOR)return;
+ const water=ctx.createLinearGradient(0,FLOOR+5,0,H);
+ water.addColorStop(0,style.water[0]);water.addColorStop(.18,style.water[1]);water.addColorStop(1,style.water[2]);ctx.fillStyle=water;
+ ctx.save();ctx.beginPath();ctx.rect(x,FLOOR+4,w,H-FLOOR);ctx.clip();
+ ctx.fillRect(x,FLOOR+5,w,H-FLOOR);ctx.fillStyle=style.water[0]+'92';ctx.fillRect(x,FLOOR+5,w,2);
+ for(let row=0;row<4;row++){
+  ctx.strokeStyle=style.water[0]+(row===0?'ba':'65');ctx.lineWidth=row===0?1.8:1;ctx.beginPath();
+  const first=Math.max(0,Math.floor(-x/14))*14,last=Math.min(w+14,viewW-x+14);
+  for(let dx=first;dx<=last;dx+=14){const yy=FLOOR+14+row*15+Math.sin(clock*2.7+(dx+a)*.036+row)*2.8;if(dx===first)ctx.moveTo(x+dx,yy);else ctx.lineTo(x+dx,yy);}
+  ctx.stroke();
+ }
+ ctx.restore();
+}
+function drawTreeRows(ctx,cam,viewW,FLOOR,clock,style){
+ if(style.feature!=='grove')return;
+ for(let layer=0;layer<2;layer++){
+  const step=layer?565:375,par=layer?.72:.52,first=Math.floor(cam*par/step)*step-step;
+  for(let worldX=first;worldX<cam*par+viewW+step;worldX+=step){
+   const x=worldX-cam*par;if(x<-115||x>viewW+115)continue;
+   tree(ctx,x,FLOOR-(layer?12:38),layer?.9:.66,clock,style,worldX+layer*11);
   }
  }
- // Distant waterfalls shimmer between the ridges.
- for(const wx of [480,1510,2540,3520]){const x=wx-cam*.22;if(x<-130||x>viewW+130)continue;const fall=ctx.createLinearGradient(x,155,x+80,390);fall.addColorStop(0,'rgba(102,230,232,0)');fall.addColorStop(.52,'rgba(161,250,235,.33)');fall.addColorStop(1,'rgba(102,230,232,0)');ctx.fillStyle=fall;ctx.beginPath();ctx.moveTo(x,170);ctx.lineTo(x+60,170);ctx.lineTo(x+90,390);ctx.lineTo(x-12,390);ctx.fill();}
- // Motes drift in front of the mountains.
- for(let i=0;i<28;i++){const x=((i*179-cam*.28+Math.sin(clock*.5+i)*16)%(viewW+40)+viewW+40)%(viewW+40)-20,y=145+(i*71)%230;ctx.fillStyle='rgba(229,255,177,.55)';ctx.beginPath();ctx.arc(x,y,1.3+(i%3)*.45,0,Math.PI*2);ctx.fill();}
-}
-function drawTerrain(ctx,s,cam,H,FLOOR,clock){
- const x=s.x-cam,y=s.y,w=s.w,h=s.h,ground=y>=FLOOR-1;
- ctx.save();
- ctx.fillStyle='rgba(10,22,21,.26)';ctx.shadowColor='rgba(6,18,19,.35)';ctx.shadowBlur=ground?10:12;ctx.shadowOffsetY=8;ctx.fillRect(x+3,y+5,w,h);ctx.restore();
- const dirt=ctx.createLinearGradient(0,y,0,y+h);dirt.addColorStop(0,ground?'#67503a':'#77533a');dirt.addColorStop(.32,'#514034');dirt.addColorStop(1,'#302f34');ctx.fillStyle=dirt;ctx.fillRect(x,y+7,w,h-7);
- // Irregular bark-and-soil strata on the vertical face.
- ctx.strokeStyle='rgba(194,150,94,.3)';ctx.lineWidth=2;
- for(let n=0;n<Math.min(3,Math.floor(h/23));n++){const yy=y+22+n*23;ctx.beginPath();ctx.moveTo(x+10,yy);ctx.bezierCurveTo(x+w*.3,yy-5,x+w*.55,yy+6,x+w-10,yy-2);ctx.stroke();}
- for(let xx=x+25;xx<x+w-8;xx+=71){const seed=hash(Math.floor(xx+cam));ctx.fillStyle=seed>.5?'rgba(215,182,121,.38)':'rgba(22,31,32,.34)';ctx.beginPath();ctx.ellipse(xx,y+25+seed*42,3+seed*4,2+seed*2,seed,0,Math.PI*2);ctx.fill();}
- const grass=ctx.createLinearGradient(0,y,0,y+12);grass.addColorStop(0,'#c4e888');grass.addColorStop(.35,'#83b957');grass.addColorStop(1,'#4e8d4d');ctx.fillStyle=grass;ctx.fillRect(x,y,w,11);
- ctx.fillStyle='#d8efa0';ctx.fillRect(x,y,w,2.5);ctx.fillStyle='rgba(38,78,51,.8)';ctx.fillRect(x,y+10,w,2);
- for(let xx=x+12;xx<x+w-8;xx+=23){const k=hash(Math.floor(xx+cam));ctx.strokeStyle=k>.5?'#b9d873':'#6da54e';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(xx,y+1);ctx.lineTo(xx-2-k*3,y-3-k*4);ctx.moveTo(xx+4,y+2);ctx.lineTo(xx+6+k*2,y-2-k*4);ctx.stroke();}
- if(!ground){ // rock lip and a clear, shaded landing edge
-  ctx.fillStyle='rgba(213,240,142,.24)';ctx.fillRect(x+8,y+13,w-16,2);
-  ctx.fillStyle='rgba(24,29,32,.34)';ctx.fillRect(x+4,y+h-5,w-8,5);
-  for(let xx=x+18;xx<x+w-12;xx+=42){ctx.fillStyle='rgba(182,143,95,.28)';ctx.beginPath();ctx.moveTo(xx,y+18);ctx.lineTo(xx+8,y+13+hash(xx)*5);ctx.lineTo(xx+15,y+18);ctx.fill();}
- }
- ctx.restore();
-}
-function drawWater(ctx,a,b,cam,FLOOR,H,clock){
- const x=a-cam,w=b-a;if(x+w<-20||x>ctx.canvas.width+20)return;
- const water=ctx.createLinearGradient(0,FLOOR+5,0,H);water.addColorStop(0,'#70e4dc');water.addColorStop(.16,'#32b9c1');water.addColorStop(1,'#075a83');ctx.fillStyle=water;ctx.fillRect(x,FLOOR+6,w,H-FLOOR);
- ctx.fillStyle='rgba(201,255,230,.36)';ctx.fillRect(x,FLOOR+5,w,3);
- for(let row=0;row<4;row++){ctx.strokeStyle=row===0?'rgba(219,255,245,.85)':'rgba(132,234,228,.58)';ctx.lineWidth=row===0?2:1.2;ctx.beginPath();for(let xx=x;xx<=x+w+2;xx+=16){const yy=FLOOR+17+row*19+Math.sin(clock*3+xx*.035+row)*3;if(xx===x)ctx.moveTo(xx,yy);else ctx.lineTo(xx,yy);}ctx.stroke();}
- for(let n=0;n<6;n++){const bx=x+((clock*42+n*37)%Math.max(1,w));const by=FLOOR+29+(n*23)%Math.max(1,H-FLOOR-40);ctx.fillStyle='rgba(221,255,242,.45)';ctx.beginPath();ctx.arc(bx,by,1.5+n%2,0,Math.PI*2);ctx.fill();}
-}
-function drawTreeRows(ctx,cam,viewW,clock){
- for(const layer of [0,1]){const step=layer===0?385:560,par=layer===0?.52:.72,first=Math.floor(cam*par/step)*step-step;for(let worldX=first;worldX<cam*par+viewW+step;worldX+=step){const sc=layer===0?.76:1.02;tree(ctx,worldX-cam*par,446,sc,clock,worldX);}}
 }
 function drawMovingPlatform(ctx,m,cam,clock){
  const x=m.x-cam,y=m.currentY,w=m.w,h=m.h;
@@ -95,7 +96,7 @@ function drawBoss(ctx,b,sprite,clock,cam){
  ctx.save();ctx.translate(x,y);ctx.shadowColor='#bb39fa';ctx.shadowBlur=24;
  if(sprite){ctx.filter='hue-rotate(245deg) saturate(1.4) brightness(.62)';ctx.drawImage(sprite,-b.w*.65,-b.h*.69,b.w*1.3,b.h*1.38);ctx.filter='none';}
  else{ctx.fillStyle='#311543';ctx.beginPath();ctx.ellipse(0,0,36,42,0,0,Math.PI*2);ctx.fill();}
- ctx.restore();ctx.fillStyle='#32113e';ctx.fillRect(x-52,y-b.h*.72,104,10);ctx.fillStyle='#f34c91';ctx.fillRect(x-52,y-b.h*.72,104*b.hp/b.maxHp,10);ctx.strokeStyle='#ffc5ec';ctx.strokeRect(x-52,y-b.h*.72,104,10);ctx.fillStyle='#fff';ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillText('SHADOW WOODY KING',x,y-b.h*.72-7);ctx.textAlign='left';
+ ctx.restore();ctx.fillStyle='#32113e';ctx.fillRect(x-52,y-b.h*.72,104,10);ctx.fillStyle='#f34c91';ctx.fillRect(x-52,y-b.h*.72,104*b.hp/b.maxHp,10);ctx.strokeStyle='#ffc5ec';ctx.strokeRect(x-52,y-b.h*.72,104,10);ctx.fillStyle='#fff';ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillText(b.title||'SHADOW WOODY KING',x,y-b.h*.72-7);ctx.textAlign='left';
 }
 function drawObstacle(ctx,o,cam,clock,FLOOR){
  const x=o.x-cam,y=o.y;
@@ -120,16 +121,26 @@ function drawItems(ctx,g,clock,cam,FLOOR,H){
  for(const v of g?.particles||[]){ctx.globalAlpha=clamp(v.life*2,0,1);ctx.fillStyle='#ffe18b';ctx.beginPath();ctx.arc(v.x-cam,v.y,3.5,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;}
 }
 export function renderForest2D(ctx,{g,cam,viewW,H,WORLD,FLOOR,solids,clock,sprite,smallDragonSprite,guardianDragonSprite}){
- background(ctx,cam,viewW,H,clock);drawTreeRows(ctx,cam,viewW,clock);
- const gaps=[[620,760],[1330,1440],[2030,2140],[2760,2890],[3900,4020],[4480,4620],[5130,5280],[5690,5910],[6380,6550],[7080,7220]];
- for(const s of solids)drawTerrain(ctx,s,cam,H,FLOOR,clock);
- for(const [a,b] of gaps)drawWater(ctx,a,b,cam,FLOOR,H,clock);
+ const style=biomeFor(g?.art);
+ paintBiome(ctx,cam,viewW,H,FLOOR,clock,style);drawTreeRows(ctx,cam,viewW,FLOOR,clock,style);
+ const gaps=g?.waterGaps??[[620,760],[1330,1440],[2030,2140],[2760,2890],[3900,4020],[4480,4620],[5130,5280],[5690,5910],[6380,6550],[7080,7220]];
+ for(const s of solids)drawTerrain(ctx,s,cam,viewW,FLOOR,style);
+ for(const [a,b] of gaps)drawWater(ctx,a,b,cam,viewW,FLOOR,H,clock,style);
  for(const m of g?.moving||[])drawMovingPlatform(ctx,m,cam,clock);
  for(const c of g?.crumble||[]){if(c.fallen)continue;const wobble=c.triggered?Math.sin(clock*46)*3:0;ctx.save();ctx.translate(wobble,c.triggered?Math.sin(clock*37)*2:0);const x=c.x-cam,y=c.y;ctx.shadowColor='rgba(6,16,21,.4)';ctx.shadowBlur=8;ctx.fillStyle=c.triggered?'#805440':'#6e5140';ctx.fillRect(x,y,c.w,c.h);ctx.shadowBlur=0;ctx.fillStyle=c.triggered?'#e6ad75':'#b9db7a';ctx.fillRect(x,y,c.w,5);ctx.strokeStyle='#382f35';ctx.lineWidth=2;for(let xx=x+19;xx<x+c.w-8;xx+=25){ctx.beginPath();ctx.moveTo(xx,y+5);ctx.lineTo(xx-6,y+15);ctx.stroke();}ctx.restore();}
  for(const o of g?.logs||[])drawObstacle(ctx,o,cam,clock,FLOOR);
  // Trees and gates are placed behind collectible and combat actors.
- for(const cp of [2160,4700,5980,7310]){const x=cp-cam;if(x<-30||x>viewW+30)continue;ctx.fillStyle='#8c704c';ctx.fillRect(x,355,7,101);ctx.fillStyle='#8ff0be';polygon(ctx,[[x+7,358],[x+57,372],[x+7,389]],'#47d49c','#c1ffe1',1);}
- const end=g?.config?.end??WORLD-90,portalX=end-90-cam;ctx.save();ctx.shadowColor='#8feaff';ctx.shadowBlur=22;ctx.strokeStyle='#b6f4ff';ctx.lineWidth=8;ctx.beginPath();ctx.ellipse(portalX,FLOOR-61,27,58,0,0,Math.PI*2);ctx.stroke();ctx.fillStyle='rgba(84,215,245,.12)';ctx.fill();ctx.restore();
+ for(const cp of g?.checkpointXs??(g?.art?[]:[2160,4700,5980,7310])){const x=cp-cam;if(x<-30||x>viewW+30)continue;ctx.fillStyle='#8c704c';ctx.fillRect(x,FLOOR-101,6,101);polygon(ctx,[[x+6,FLOOR-98],[x+52,FLOOR-85],[x+6,FLOOR-67]],style.lip[1],style.lip[0],1.5);}
+ if(g?.art!=='bonus'&&!g?.bonus){
+  const end=g?.config?.end??WORLD-90, px=end-90-cam;
+  if(px>-76&&px<viewW+76){
+   const py=FLOOR-59,pulse=Math.sin(clock*2.1)*.08+.94;ctx.save();ctx.translate(px,py);
+   ctx.strokeStyle=style.earth[1];ctx.lineWidth=14;ctx.beginPath();ctx.ellipse(0,0,31,57,0,0,Math.PI*2);ctx.stroke();
+   ctx.shadowColor=style.light;ctx.shadowBlur=12;ctx.strokeStyle=style.light;ctx.lineWidth=3.4;ctx.beginPath();ctx.ellipse(0,0,29,55,0,0,Math.PI*2);ctx.stroke();ctx.shadowBlur=0;ctx.fillStyle=style.light+'22';ctx.fill();
+   ctx.globalAlpha=pulse;for(let i=0;i<8;i++){const angle=i*Math.PI/4+clock*.12;ctx.fillStyle=style.light;ctx.fillRect(Math.cos(angle)*24-1,Math.sin(angle)*48-1,2.4,2.4);}
+   ctx.restore();
+  }
+ }
  drawItems(ctx,g,clock,cam,FLOOR,H);
  for(const e of g?.enemies||[]){if(!e.alive)continue;drawDragon(ctx,e,smallDragonSprite,clock,cam,false);if(e.hp<e.maxHp){const x=e.x-cam,y=e.y-8;ctx.fillStyle='rgba(15,25,25,.75)';ctx.fillRect(x+15,y,e.w-30,4);ctx.fillStyle='#ffc36b';ctx.fillRect(x+15,y,(e.w-30)*e.hp/e.maxHp,4);}}
  if(g?.guardian?.alive){drawDragon(ctx,g.guardian,guardianDragonSprite,clock,cam,true);drawGuardianBar(ctx,g.guardian,clock,cam);}

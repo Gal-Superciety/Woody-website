@@ -78,3 +78,6 @@
 .forest-landing-art{display:flex;align-items:end;justify-content:center;min-height:100%;pointer-events:none}.forest-landing-art img{object-fit:contain;object-position:bottom;height:auto;width:100%;max-height:350px;filter:drop-shadow(0 10px 24px #020906a3)}
 .forest-signin{padding:10px 0 0}
 @media (max-width:680px){.forest-landing-frame{min-height:215px;grid-template-columns:1fr minmax(93px,27%);border-radius:16px}.forest-landing-art img{max-height:195px}.forest-landing-copy{padding:14px}.forest-landing-tags{margin:8px 0 2px}.forest-landing-tags span{font-size:.49rem}.forest-landing-frame::before{display:none}}
+.forest-arcade[data-tone=gold]{--chapter-accent:#ffe08b;border-color:#a17841;background:linear-gradient(145deg,#32241a,#131c1c 48%,#171d26)}
+.forest-arcade[data-tone=gold] .forest-overlay-card{border-color:#a27e4d;background:linear-gradient(125deg,#2c2821,#151c22)}
+@media (min-width:800px){.forest-chapter-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
