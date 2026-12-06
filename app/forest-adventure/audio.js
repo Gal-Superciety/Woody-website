@@ -46,7 +46,7 @@ export function createForestAudio(){
  function start(nextLevel=level){if(!enabled)return;ensure();level=Math.min(3,Math.max(1,nextLevel));if(musicTimer!==null)clearInterval(musicTimer);step=0;musicTick();musicTimer=setInterval(musicTick,interval());}
  function setBoss(active){if(bossMode===active)return;bossMode=active;if(enabled&&musicTimer!==null)start(level);}
  function stop(){if(musicTimer!==null){clearInterval(musicTimer);musicTimer=null;}}
- function setEnabled(value){enabled=value;if(!value){stop();ctx?.suspend().catch(()=>{});}else{ensure();start();}}
+ function setEnabled(value){enabled=value;if(!value){stop();ctx?.suspend().catch(()=>{});}else ensure();}
  function dispose(){stop();ctx?.close().catch(()=>{});ctx=null;}
  return {play,start,stop,setEnabled,setBoss,dispose};
 }
