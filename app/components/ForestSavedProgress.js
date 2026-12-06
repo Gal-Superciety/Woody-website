@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { FOREST_CHAPTER_COUNT } from '../lib/forestCampaignLimits.mjs';
 
 export default function ForestSavedProgress({ wallet }) {
   const [progress, setProgress] = useState(null);
@@ -34,8 +35,8 @@ export default function ForestSavedProgress({ wallet }) {
         <div className="mt-4 grid grid-cols-3 gap-2">
           {[
             ['Best score', progress.best_score],
-            ['Unlocked level', (Number(progress.unlocked_level) || 1) + ' / 3'],
-            ['Boss victories', progress.boss_wins],
+            ['Unlocked chapter', (Number(progress.unlocked_level) || 1) + ' / ' + FOREST_CHAPTER_COUNT],
+            ['Shadow WOODY wins', progress.boss_wins],
           ].map(([label, value]) => (
             <div key={label} className="rounded-lg bg-slate-950/80 p-3 text-center">
               <strong className="block text-xl font-black text-amber-200">{value}</strong>

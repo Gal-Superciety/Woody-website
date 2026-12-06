@@ -1,4 +1,5 @@
 import { normalizeWallet } from './forestAuth.mjs';
+import { FOREST_CHAPTER_COUNT, FOREST_CHAPTERS, FOREST_SHADOW_BOSS_CHAPTER, forestUnlockedChapter } from './forestCampaignLimits.mjs';
 
 const EMPTY_PROGRESS = Object.freeze({
   best_score: 0,
@@ -17,7 +18,7 @@ export function parseRun(body) {
   const durationMs = body?.durationMs;
   const completed = body?.completed;
   if (!wallet || !UUID_V4.test(id) ||
-    !Number.isInteger(level) || level < 1 || level > 3 ||
+    !Number.isInteger(level) || level < 1 || level > FOREST_CHAPTER_COUNT ||
     !Number.isInteger(score) || score < 0 || score > 100000 ||
     !Number.isInteger(durationMs) || durationMs < 1000 || durationMs > 7200000 ||
     typeof completed !== 'boolean') return null;
@@ -35,16 +36,16 @@ export function mergeForestProgress(current, run) {
   }
   return {
     best_score: Math.max(Number(current.best_score) || 0, run.score),
-    unlocked_level: Math.max(Number(current.unlocked_level) || 1, run.completed ? Math.min(3, run.level + 1) : 1),
+    unlocked_level: forestUnlockedChapter(Math.max(forestUnlockedChapter(current.unlocked_level, current.best_times), run.completed ? run.level + 1 : 1), times),
     best_times: times,
-    boss_wins: (Number(current.boss_wins) || 0) + Number(run.completed && run.level === 3),
+    boss_wins: (Number(current.boss_wins) || 0) + Number(run.completed && run.level === FOREST_SHADOW_BOSS_CHAPTER),
   };
 }
 
 function publicProgress(row) {
   return {
     best_score: Number(row?.best_score) || 0,
-    unlocked_level: Number(row?.unlocked_level) || 1,
+    unlocked_level: forestUnlockedChapter(row?.unlocked_level, row?.best_times),
     best_times: row?.best_times || {},
     boss_wins: Number(row?.boss_wins) || 0,
   };
@@ -70,13 +71,13 @@ export async function importForestLocalProgress(pool, body) {
   const rawTimes = body?.bestTimes;
   if (!wallet ||
     !Number.isInteger(bestScore) || bestScore < 0 || bestScore > 100000 ||
-    !Number.isInteger(unlockedLevel) || unlockedLevel < 1 || unlockedLevel > 3 ||
+    !Number.isInteger(unlockedLevel) || unlockedLevel < 1 || unlockedLevel > FOREST_CHAPTER_COUNT ||
     !Number.isInteger(bossWins) || bossWins < 0 || bossWins > 100000 ||
     !rawTimes || typeof rawTimes !== 'object' || Array.isArray(rawTimes)) {
     return { status: 400, body: { error: 'invalid_progress' } };
   }
   const incomingTimes = {};
-  for (const level of ['1', '2', '3']) {
+  for (const level of FOREST_CHAPTERS) {
     if (rawTimes[level] === undefined) continue;
     const seconds = Number(rawTimes[level]);
     if (!Number.isInteger(seconds) || seconds < 1 || seconds > 7200) {
@@ -110,7 +111,7 @@ export async function importForestLocalProgress(pool, body) {
     }
     const progress = {
       best_score: Math.max(previous.best_score, bestScore),
-      unlocked_level: Math.max(previous.unlocked_level, unlockedLevel),
+      unlocked_level: forestUnlockedChapter(Math.max(previous.unlocked_level, unlockedLevel), times),
       best_times: times,
       boss_wins: Math.max(previous.boss_wins, bossWins),
     };

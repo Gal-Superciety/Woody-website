@@ -30,7 +30,9 @@ export function createForestAudio(){
  const arrangements={
   1:{bpm:112,melody:[0,2,4,2,5,4,2,null,0,2,5,4,6,5,4,null],bass:[0,0,3,3,4,4,3,3]},
   2:{bpm:145,melody:[0,2,4,5,4,2,5,6,4,5,6,7,6,5,4,2],bass:[0,3,4,3,0,3,5,4]},
-  3:{bpm:178,melody:[0,4,6,5,4,6,7,6,2,5,7,6,5,4,6,7],bass:[0,4,3,5,0,4,5,3]}
+  3:{bpm:178,melody:[0,4,6,5,4,6,7,6,2,5,7,6,5,4,6,7],bass:[0,4,3,5,0,4,5,3]},
+  4:{bpm:151,melody:[2,4,null,5,2,6,5,2,1,3,5,6,3,2,5,null],bass:[2,0,2,1,1,3,0,2]},
+  5:{bpm:164,melody:[5,6,7,6,4,6,5,3,4,5,7,5,6,4,5,7],bass:[0,5,4,2,0,3,4,5]}
  };
  function musicTick(){
   if(!enabled||!ctx)return;
@@ -38,12 +40,12 @@ export function createForestAudio(){
   if(n!==null)tone(notes[n]*(bossMode?0.5:1),beat*.7,level===1?'sine':'triangle',level===1?.025:level===2?.034:.038);
   if(step%2===0)tone(notes[arr.bass[Math.floor(step/2)%8]]/2,beat*.85,level===3?'sawtooth':'triangle',level===1?.018:.027);
   if(level>=2&&step%2===1)tone(1600,.018,'square',.008);
-  if(level===3){tone(80,.065,'triangle',.025);if(step%4===2)tone(110,.10,'sawtooth',.014);}
+  if(level>=3){tone(80,.065,'triangle',.025);if(step%4===2)tone(110,.10,'sawtooth',.014);}
   if(bossMode){if(step%2===0)tone(110,.15,'sawtooth',.035);if(step%4===3)tone(880,.07,'square',.018);}
   step++;
  }
  function interval(){return Math.round(60000/arrangements[level].bpm/2);}
- function start(nextLevel=level){if(!enabled)return;ensure();level=Math.min(3,Math.max(1,nextLevel));if(musicTimer!==null)clearInterval(musicTimer);step=0;musicTick();musicTimer=setInterval(musicTick,interval());}
+ function start(nextLevel=level){if(!enabled)return;ensure();level=Math.min(5,Math.max(1,nextLevel));if(musicTimer!==null)clearInterval(musicTimer);step=0;musicTick();musicTimer=setInterval(musicTick,interval());}
  function setBoss(active){if(bossMode===active)return;bossMode=active;if(enabled&&musicTimer!==null)start(level);}
  function stop(){if(musicTimer!==null){clearInterval(musicTimer);musicTimer=null;}}
  function setEnabled(value){enabled=value;if(!value){stop();ctx?.suspend().catch(()=>{});}else ensure();}

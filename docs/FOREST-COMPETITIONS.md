@@ -29,3 +29,8 @@
 ## Casual weekly challenge and local recovery
 - Anyone can browse the public weekly and all-time boards without connecting a wallet. Weekly UTC scores use an exclusive Monday-to-Monday range, and optional challenge goals rotate every Monday without affecting scores, game rules, or the all-time board. Challenges are for fun only; the community scores remain ineligible for prizes.
 - Finished games stay in the local retry queue until confirmed by the progress API. The browser's cached progress is isolated per wallet. Unlinked legacy records are never sent automatically. Players can explicitly import them from Forest Adventure to one wallet per browser; this merges best records only and does not create historical leaderboard rows.
+
+## Five-chapter casual campaign
+- New databases are set up with `db/forest-competition.sql`. For an existing three-chapter database, apply `db/migrations/forest-five-chapters.sql` before releasing the updated casual game. It only widens the two chapter constraints; it does not rewrite existing data or change permissions.
+- Previously saved Chapter 3 completion times qualify the player to begin Chapter 4. Chapter 4 completion unlocks the finale. The historic Shadow WOODY win counter still means Chapter 3 wins, and Chapter 5 completion is reflected in the saved Chapter 5 best time.
+- The bonus stage is unranked and does not create a saved run. Verified competition tables and eligibility rules remain untouched.

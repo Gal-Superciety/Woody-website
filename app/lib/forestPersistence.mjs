@@ -1,3 +1,5 @@
+import { FOREST_CHAPTERS, forestUnlockedChapter } from './forestCampaignLimits.mjs';
+
 export const FOREST_PENDING_RUNS_KEY = 'woody-forest-pending-runs-v1';
 
 export function readPendingRuns(storage) {
@@ -47,14 +49,14 @@ function boundedInteger(value, minimum, maximum) {
 
 export function mergeForestRecords(previous = EMPTY_FOREST_PROGRESS, incoming = EMPTY_FOREST_PROGRESS) {
   const best_times = {};
-  for (const level of ['1', '2', '3']) {
+  for (const level of FOREST_CHAPTERS) {
     const times = [previous.best_times?.[level], incoming.best_times?.[level]].map(Number)
       .filter(time => Number.isInteger(time) && time >= 1 && time <= 7200);
     if (times.length) best_times[level] = Math.min(...times);
   }
   return {
     best_score: boundedInteger(Math.max(Number(previous.best_score) || 0, Number(incoming.best_score) || 0), 0, 100000),
-    unlocked_level: boundedInteger(Math.max(Number(previous.unlocked_level) || 1, Number(incoming.unlocked_level) || 1), 1, 3),
+    unlocked_level: forestUnlockedChapter(Math.max(forestUnlockedChapter(previous.unlocked_level, previous.best_times), forestUnlockedChapter(incoming.unlocked_level, incoming.best_times)), best_times),
     best_times,
     boss_wins: boundedInteger(Math.max(Number(previous.boss_wins) || 0, Number(incoming.boss_wins) || 0), 0, 100000),
   };
