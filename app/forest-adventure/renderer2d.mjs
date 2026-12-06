@@ -1,3 +1,4 @@
+import { drawWoodyRunner } from './woodyRunner.mjs';
 // Original 2D side-scrolling art for WOODY Forest Adventure.
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 const polygon=(ctx,points,fill,stroke,width=1)=>{ctx.beginPath();ctx.moveTo(points[0][0],points[0][1]);for(let i=1;i<points.length;i++)ctx.lineTo(points[i][0],points[i][1]);ctx.closePath();ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke();}};
@@ -89,15 +90,6 @@ function drawGuardianBar(ctx,d,clock,cam){
  ctx.fillStyle='#fff1d8';ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.fillText(d.kind==='ancient'?'ANCIENT DRAGON':'ELDER DRAGON',x+w/2,y-30);ctx.textAlign='left';
 }
 function bobless(clock,phase){return Math.sin(clock*1.35+phase)*5;}
-function drawWoody(ctx,p,sprite,clock,cam){
- const x=p.x+p.w/2-cam,y=p.y+p.h/2,run=p.ground&&Math.abs(p.vx)>20?Math.sin(clock*18):0;
- const scale=p.ground&&Math.abs(p.vx)>20?1+Math.abs(run)*.012:1;
- ctx.save();ctx.translate(x,y+(p.ground?Math.abs(run)*-1.3:0));if(p.invuln>0&&Math.floor(clock*12)%2)ctx.globalAlpha=.35;
- ctx.scale((p.facing||1)*1.22,scale);ctx.rotate(p.ground?run*.018:clamp(p.vy/900,-.12,.1));
- if(sprite){ctx.shadowColor='rgba(5,17,26,.45)';ctx.shadowBlur=8;ctx.drawImage(sprite,-36,-43,72,86);}
- else{ctx.fillStyle='#244b70';ctx.beginPath();ctx.ellipse(0,0,19,27,0,0,Math.PI*2);ctx.fill();}
- ctx.restore();
-}
 function drawBoss(ctx,b,sprite,clock,cam){
  const x=b.x+b.w/2-cam,y=b.y+b.h/2+bobless(clock,.4);
  ctx.save();ctx.translate(x,y);ctx.shadowColor='#bb39fa';ctx.shadowBlur=24;
@@ -143,5 +135,5 @@ export function renderForest2D(ctx,{g,cam,viewW,H,WORLD,FLOOR,solids,clock,sprit
  if(g?.guardian?.alive){drawDragon(ctx,g.guardian,guardianDragonSprite,clock,cam,true);drawGuardianBar(ctx,g.guardian,clock,cam);}
  for(const s of g?.shadows||[]){if(s.hp<=0)continue;const x=s.x-cam;ctx.save();ctx.shadowColor='#c052ff';ctx.shadowBlur=17;ctx.fillStyle='#392257';ctx.beginPath();ctx.ellipse(x+22,FLOOR-28,22,28,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#ec55cb';ctx.beginPath();ctx.arc(x+14,FLOOR-38,4,0,Math.PI*2);ctx.arc(x+30,FLOOR-38,4,0,Math.PI*2);ctx.fill();ctx.restore();}
  if(g?.boss?.alive)drawBoss(ctx,g.boss,sprite,clock,cam);
- if(g?.player){drawShadow(ctx,g.player,g,cam,FLOOR,solids);drawWoody(ctx,g.player,sprite,clock,cam);}
+ if(g?.player){drawShadow(ctx,g.player,g,cam,FLOOR,solids);drawWoodyRunner(ctx,g.player,clock,cam);}
 }
