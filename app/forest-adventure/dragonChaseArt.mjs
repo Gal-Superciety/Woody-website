@@ -35,7 +35,7 @@ export function drawDragonBridge(ctx,chase,cam,width,floor){
   }
   ctx.restore();
  }
- const sign=CHASE_START-cam-16;
+ const sign=CHASE_START-cam-106;
  if(sign<-38||sign>width+38)return;
  ctx.save();ctx.translate(sign,floor-108);
  ctx.fillStyle='#633d2c';ctx.fillRect(-4,15,8,94);

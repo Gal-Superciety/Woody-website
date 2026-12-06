@@ -100,7 +100,7 @@ function createGame(level=1){
  const config=LEVELS[level-1],map=NEW_MAPS[level];
  const inChapter=x=>x>=config.start-80&&x<=config.end+110;
  const chase=level===2?createDragonChase(FLOOR):null;
- return {level,config,chase,art:config.art,world:map?.world||WORLD,solids:chase?chaseTerrain:map?.solids||solids,waterGaps:chase?chaseWater:map?.waterGaps||LEGACY_WATER,checkpointXs:chase?[...config.checkpoints,CHASE_START]:config.checkpoints,
+ return {level,config,chase,art:config.art,world:map?.world||WORLD,solids:chase?chaseTerrain:map?.solids||solids,waterGaps:chase?chaseWater:map?.waterGaps||LEGACY_WATER,checkpointXs:chase?[CHASE_START]:config.checkpoints,
  player:{...START,x:config.start},coins:(map?.coins||coinPositions.filter(([x])=>inChapter(x)).map(([x,y])=>chase&&x===4830?[x,414]:[x,y])).map(([x,y])=>({x,y,taken:false})),
  enemies:(map?.dragons||enemyPositions.filter(x=>inChapter(x)&&(!chase||x!==4800))).map((x,i)=>createSmallDragon(x,i*1.8,level)),
  guardian:chase?null:createDragonGuardian(level),
@@ -539,7 +539,9 @@ export default function ForestAdventure(){
       g.ended=true;g.won=true;g.score+=500;audio.current?.play('win');audio.current?.stop();
       setMode('won');
     }
-    g.camera+=(Math.max(0,Math.min(g.world-viewW,p.x-viewW*.34))-g.camera)*Math.min(1,dt*5);
+    // Frame the pursuer and both jump landings instead of hiding the dragon off the left edge.
+    const chaseFraming=g.chase?.status==='running'?.55:.34;
+    g.camera+=(Math.max(0,Math.min(g.world-viewW,p.x-viewW*chaseFraming))-g.camera)*Math.min(1,dt*5);
     g.particles=g.particles.filter(v=>v.life>0);
     for(const v of g.particles){v.x+=v.vx*dt;v.y+=v.vy*dt;v.vy+=250*dt;v.life-=dt;}
     uiClock+=dt;
