@@ -8,6 +8,7 @@ import { usePathname } from 'next/navigation';
 const links = [
   { href: '/', label: 'Home' },
   { href: '/app', label: 'Command Center' },
+  { href: '/proof', label: 'WOODY Proof' },
   { href: '/arcade', label: 'Arcade' },
   { href: '/buy', label: 'Buy WOODY' },
   { href: '/profile', label: 'My Profile', prominent: true },
