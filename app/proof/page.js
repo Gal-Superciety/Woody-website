@@ -1,5 +1,5 @@
 import ProofClient from './ProofClient';
-import { tokenId, WOODY } from '../lib/woodyProof.mjs';
+import { proofInitialToken } from '../lib/proofNavigation.mjs';
 
 export const metadata = {
   title: 'WOODY Proof | MultiversX Token Explorer',
@@ -8,5 +8,6 @@ export const metadata = {
 
 export default async function ProofPage({ searchParams }) {
   const params = await searchParams;
-  return <ProofClient initialToken={typeof params?.token === 'string' ? (tokenId(params.token) ?? params.token.slice(0, 40)) : WOODY} />;
+  const initialToken = proofInitialToken(params?.token);
+  return <ProofClient key={initialToken} initialToken={initialToken} />;
 }

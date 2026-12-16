@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { DEAD, tokenId, WOODY } from '../lib/woodyProof.mjs';
+import { proofInitialToken, proofReportPath } from '../lib/proofNavigation.mjs';
 import styles from './proof.module.css';
 
 const explorer = 'https://explorer.multiversx.com';
@@ -36,20 +38,13 @@ function Evidence({href, children}) {
 }
 
 export default function ProofClient({initialToken}) {
+  const router = useRouter();
   const [input, setInput] = useState(initialToken);
   const [query, setQuery] = useState({ value: initialToken });
   const [report, setReport] = useState(null);
   const [error,setError] = useState('');
   const [loading,setLoading] = useState(true);
   const [copy,setCopy] = useState('');
-  useEffect(() => {
-    const back = () => {
-      const value = new URLSearchParams(location.search).get('token') || WOODY;
-      setInput(value); setReport(null); setLoading(true); setError(''); setCopy(''); setQuery({value});
-    };
-    addEventListener('popstate', back);
-    return () => removeEventListener('popstate', back);
-  }, []);
   useEffect(() => {
     const id = tokenId(query.value);
     const controller = new AbortController();
@@ -70,18 +65,19 @@ export default function ProofClient({initialToken}) {
     return () => { active = false; clearTimeout(timer); controller.abort(); };
   },[query]);
   function search(value) {
-    const id = tokenId(value);
-    setError(''); setCopy(''); setReport(null); setLoading(true);
-    if (id) {
-      const path = '/proof?token=' + encodeURIComponent(id);
-      if (location.pathname + location.search !== path) history.pushState(null, '', path);
-      setInput(id);
+    const id = proofInitialToken(value);
+    const path = proofReportPath(id);
+    if (location.pathname + location.search !== path) {
+      router.push(path, { scroll: false });
+      if (id !== initialToken) return;
     }
-    setQuery({ value });
+    setError(''); setCopy(''); setReport(null); setLoading(true);
+    setInput(id);
+    setQuery({ value: id });
   }
   async function share() {
     try {
-      await navigator.clipboard.writeText(location.origin + '/proof?token=' + report.id);
+      await navigator.clipboard.writeText(location.origin + proofReportPath(report.id));
       setCopy('Link copied.');
     } catch { setCopy('Copy the link from the address bar.'); }
   }
