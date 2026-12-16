@@ -38,7 +38,7 @@ export default function CommandCenter() {
       <div><p className="section-eyebrow">WOODY / MARKET INTELLIGENCE</p><h1>Command Center<span>.</span></h1><p>WOODY market data, signals and pool reserves in one clear dashboard.</p></div>
       <Link href="/buy" className="cta cta-orange">Buy WOODY ↗</Link>
     </header>
-    <nav className="dashboard-tabs" aria-label="Command Center sections"><a href="#overview">Overview</a><Link href="/profile">My Profile</Link><a href="#signals">Signals</a><a href="#pools">Pool reserves</a></nav>
+    <nav className="dashboard-tabs" aria-label="Command Center sections"><a href="#overview">Overview</a><Link href="/profile">My Profile</Link><a href="#signals">Signals</a><a href="#pools">Pool reserves</a><Link href="/proof">WOODY Proof ↗</Link></nav>
     <section id="overview" className="dashboard-section" aria-label="Market overview">
       <MonitorStatus status={status} updatedAt={updatedAt} refreshing={refreshing} refresh={refresh} />
       {status === 'stale' && <p className="feed-message">{hasHistoricalData ? 'Outdated snapshot. The overview and pool reserves below are the last verified values loaded in this tab, not live data.' : 'The latest snapshot is too old. No verified snapshot is available in this tab yet.'} Try Refresh.</p>}

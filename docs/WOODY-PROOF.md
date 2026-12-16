@@ -1,0 +1,9 @@
+# WOODY Proof
+
+Public, read-only `/proof` and `/proof?token=WOODY-5f9d9c`. Paste a full fungible ESDT ID. The website does not request wallet access, perform transactions, or depend on the Monitor worker.
+
+- MultiversX API provides token properties, roles and protocol burn counters. The MultiversX Gateway supplies the balance at the documented dead address. An unknown response is not a zero; burns and dead-address balances are not added together.
+- DEX Screener supplies up to 20 indexed market pairs, not complete liquidity or lock coverage. URLs are built from validated IDs, not third-party URLs.
+- WOODY has a curated six-pool list based on WOODY Monitor registry. At implementation, OneDex's read-only pair views independently returned exact two-token and LP IDs for pairs 559, 952 and 1019. The OneDex router is shared; it is not shown as a specific pair's balance. At request time, the known LP ID and expected OneDex issuer (or xExchange pool's local mint role) must match. LP dead-address balances are shown separately; timed lock contracts are not decoded. Native LP burns may be routine withdrawals.
+- WOODY activity takes up to five results per add/remove query across three xExchange pool addresses, confirms the decoded destination and transfer identifiers, keeps successful transactions and deduplicates by hash. No inferred OneDex or routed coverage. Each event links to its transaction.
+- No alert, database, new smart contract, token, or reward changes. Builds with the existing site.
