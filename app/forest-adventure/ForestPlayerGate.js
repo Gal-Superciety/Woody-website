@@ -9,7 +9,7 @@ import { restoreVerifiedWalletSession } from '../lib/verifiedWalletSession.mjs';
 
 const SESSION_KEY = 'woody:multiversx-wallet-session';
 
-export default function ForestPlayerGate({ onReady }) {
+export default function ForestPlayerGate({ onReady, onTryDemo }) {
   const [session, setSession] = useState(null);
   const [state, setState] = useState('checking-session');
   const [profile, setProfile] = useState(null);
@@ -66,14 +66,19 @@ export default function ForestPlayerGate({ onReady }) {
         </div>
         <div className="forest-landing-art" aria-hidden="true"><Image src="/woody-hero.png" alt="" width={729} height={1024} priority sizes="(max-width: 680px) 140px, 250px" /></div>
       </section>
-      <section className="forest-signin" aria-label="Player check-in">
+      <section className="forest-signin space-y-3" aria-label="Player check-in">
+        <div className="rounded-2xl border border-emerald-300/30 bg-emerald-950/50 p-5">
+          <h2 className="text-xl font-black text-emerald-100">Try the forest without a wallet</h2>
+          <p className="mt-2 text-sm text-emerald-100/75">Play Chapter 1 and its timed Coin Rush. Demo runs don’t save progress or count toward rankings.</p>
+          <button type="button" onClick={onTryDemo} className="mt-4 rounded-xl bg-emerald-400 px-5 py-3 font-black text-slate-950 hover:bg-emerald-300">Try the free demo →</button>
+        </div>
         {state === 'checking-session' || state === 'loading' ? (
           <p role="status" className="rounded-xl bg-slate-900/80 p-4 text-sm text-white/70">{state === 'loading' ? 'Checking your player profile…' : 'Checking your wallet connection…'}</p>
         ) : null}
 
         {state === 'connect' ? (
           <div className="rounded-2xl border border-sky-300/20 bg-slate-950/70 p-5">
-            <h2 className="text-xl font-bold text-sky-200">Connect your wallet to get started</h2>
+            <h2 className="text-xl font-bold text-sky-200">Connect for the full adventure</h2>
             <p className="mt-2 text-sm text-white/65">The site reads your connected wallet address. Choosing a game name does not ask you to sign anything or send a transaction.</p>
             <Link href="/profile?returnTo=%2Fforest-adventure" className="mt-4 inline-flex rounded-xl bg-orange-500 px-5 py-3 font-black text-white hover:bg-orange-400">Connect wallet ↗</Link>
           </div>
