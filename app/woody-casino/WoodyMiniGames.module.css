@@ -88,3 +88,11 @@
 .table:focus-visible { outline: 2px solid #fbe0ac; outline-offset: 3px; }
 .breadcrumb a { display: inline-flex; min-height: 44px; align-items: center; color: #b7cacc; }
 .breadcrumb a:hover { color: #ffcb92; }
+.betControl { height: 46px; }
+.mascot {
+ width: clamp(148px,23vw,245px); height: clamp(170px,25vw,260px);
+ border: 0; border-radius: 0; box-shadow: none; transform: none;
+ background: url('/woody-hero.png') center bottom / contain no-repeat;
+ filter: drop-shadow(0 10px 24px #020906aa);
+}
+.mascot::before,.mascot::after { display: none; }

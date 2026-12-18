@@ -60,7 +60,7 @@ export default function WoodyMiniGames() {
             <p>Take a break between adventures. Try the games with demo credits and see what the WOODY arcade could become.</p>
             <a className={styles.cta} href="#games">CHOOSE A GAME <span>↓</span></a>
           </div>
-          <div className={styles.heroArt} aria-hidden="true"><div className={styles.orbitOne}/><div className={styles.orbitTwo}/><div className={styles.moon}/><div className={styles.mascot}><span>W</span></div><i>✦</i><b>+25</b></div>
+          <div className={styles.heroArt} aria-hidden="true"><div className={styles.orbitOne}/><div className={styles.orbitTwo}/><div className={styles.moon}/><div className={styles.mascot}/><i>✦</i><b>03 · DEMO</b></div>
           <div className={styles.creditCard}><span>DEMO CREDITS</span><strong>◉ {formatCredits(credits)}</strong><small>Fictional · no real value</small></div>
         </section>
 
