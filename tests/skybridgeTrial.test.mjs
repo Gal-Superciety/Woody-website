@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  beats, COURSE, countGems, GEMS, JUMP, MAX_TICKS, medal, newRun, packTrace, PENALTY,
-  replay, RIGHT, step, timeText, totalTicks,
+  beats, COURSE, countGems, GEMS, JUMP, MAX_TICKS, medal, newPractice, newRun, packTrace, PENALTY,
+  replay, RIGHT, routeProgress, step, stepPractice, timeText, totalTicks,
 } from '../app/forest-adventure/skybridge/trial.mjs';
 
-function completeRoute() {
-  const s=newRun(), trace=[];
+function completeRoute(practiceStage = null) {
+  const s=practiceStage===null?newRun():newPractice(practiceStage), trace=[];
   let index=0;
   while(s.status==='running'){
     if(s.ground){
@@ -17,7 +17,7 @@ function completeRoute() {
     let mask=RIGHT;
     if(s.ground&&next&&s.x/100>current[0]+current[1]-14) mask|=JUMP;
     if(!s.ground&&next&&s.x/100>next[0]+next[1]*.70) mask=0;
-    trace.push(mask);step(s,mask);
+    trace.push(mask);(practiceStage===null?step:stepPractice)(s,mask);
   }
   return {s,trace:packTrace(trace)};
 }
@@ -58,4 +58,22 @@ test('a crystal is counted once; break equal times by crystals without ignoring 
   const best={...s,status:'finished',ticks:301,gems:0,falls:0};
   assert.equal(beats({...best,gems:1},best),true);
   assert.equal(beats({...best,ticks:300,gems:1,falls:1},best),false);
+});
+
+
+test('each practice section stops at its own goal and cannot win a medal or record',()=>{
+  for(let stage=0;stage<4;stage++){
+    const initial=newPractice(stage);
+    assert.equal(initial.gate,stage);
+    assert.ok(routeProgress(initial)<6);
+    const {s}=completeRoute(stage);
+    assert.equal(s.status,'practice-finished');
+    assert.equal(s.gate,Math.min(3,stage+1));
+    assert.equal(routeProgress(s),100);
+    assert.equal(medal(s),null);
+    assert.equal(beats(s,null),false);
+  }
+  assert.throws(()=>newPractice(-1),RangeError);
+  assert.throws(()=>newPractice(4),RangeError);
+  assert.throws(()=>newPractice(1.5),RangeError);
 });

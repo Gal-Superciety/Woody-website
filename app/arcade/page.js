@@ -77,7 +77,7 @@ export default function ArcadeHub() {
         </header>
         <Link href="/forest-adventure/skybridge" className={styles.feature}>
           <div>
-            <p className={styles.kicker}>FOREST ADVENTURE / CHAPTER 06 BONUS</p>
+            <p className={styles.kicker}>FOREST ADVENTURE / PROLOGUE</p>
             <h2>Skybridge Trials</h2>
             <p>Race across the canopy, earn a medal and challenge your personal-best ghost.</p>
           </div>

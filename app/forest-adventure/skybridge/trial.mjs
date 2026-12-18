@@ -90,3 +90,34 @@ export function beats(candidate,best) {
   return totalTicks(candidate)<totalTicks(best) ||
     (totalTicks(candidate)===totalTicks(best) && countGems(candidate.gems)>countGems(best.gems));
 }
+
+export const PRACTICE_STAGES = Object.freeze([
+  Object.freeze({ name: 'Canopy entry', focus: 'Learn the jump rhythm' }),
+  Object.freeze({ name: 'Rising bridges', focus: 'Land on higher platforms' }),
+  Object.freeze({ name: 'Narrow ledges', focus: 'Control short landings' }),
+  Object.freeze({ name: 'Final crossing', focus: 'Chain jumps to the flag' }),
+]);
+
+export function newPractice(stage) {
+  if (!Number.isInteger(stage) || stage < 0 || stage >= GATES.length) {
+    throw new RangeError('Unknown practice section');
+  }
+  const s = newRun();
+  const [x, , y] = COURSE[GATES[stage]];
+  return { ...s, practiceStage: stage, gate: stage,
+    x: stage === 0 ? s.x : (x + 22) * SCALE, y: (y - PLAYER.h) * SCALE };
+}
+export function stepPractice(s, mask) {
+  if (!Number.isInteger(s.practiceStage) || s.status !== 'running') return;
+  step(s, mask);
+  if (s.status === 'finished' || (s.practiceStage < GATES.length - 1 && s.gate > s.practiceStage)) {
+    s.status = 'practice-finished';
+  }
+}
+export function routeProgress(s) {
+  const stage = s.practiceStage;
+  const from = Number.isInteger(stage) ? COURSE[GATES[stage]][0] : 0;
+  const to = Number.isInteger(stage) && stage+1 < GATES.length ? COURSE[GATES[stage+1]][0] : FINISH;
+  if (s.status === 'practice-finished' || s.status === 'finished') return 100;
+  return Math.floor(100 * Math.max(0, Math.min(1, (s.x/SCALE - from)/(to-from))));
+}

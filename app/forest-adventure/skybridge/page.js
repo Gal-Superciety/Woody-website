@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { beats, countGems, HEIGHT, HZ, JUMP, LEFT, medal, newRun, packTrace, RECORD, replay, RIGHT, step, timeText, totalTicks, WIDTH } from './trial.mjs';
+import { beats, countGems, HEIGHT, HZ, JUMP, LEFT, medal, newPractice, newRun, packTrace, PRACTICE_STAGES, RECORD, replay, RIGHT, routeProgress, step, stepPractice, timeText, totalTicks, WIDTH } from './trial.mjs';
 import { renderTrial } from './scene.mjs';
 import styles from './skybridge.module.css';
 
@@ -14,8 +14,9 @@ export default function Skybridge() {
   const [mode,setMode]=useState('ready'), [hud,setHud]=useState(newRun), [best,setBest]=useState(null), [newBest,setNewBest]=useState(false);
   const setPhase=next=>{ phase.current=next; setMode(next); };
   function clearInput() {input.current.keys.clear(); input.current.pointers.clear();}
-  function start() {
-    clearInput(); state.current=newRun(); events.current=[]; ghost.current=bestRef.current?.path??null;
+  function start(practiceStage = null) {
+    clearInput(); state.current=practiceStage===null?newRun():newPractice(practiceStage);
+    events.current=[]; ghost.current=practiceStage===null?(bestRef.current?.path??null):null;
     last.current=0; residual.current=0; setHud(snapshot(state.current)); setNewBest(false); setPhase('running');
     stage.current?.focus({preventScroll:true});
   }
@@ -44,7 +45,9 @@ export default function Skybridge() {
         for(const v of input.current.pointers.values())mask|=v;
         const prior=s.ticks;
         while(residual.current>=1000/HZ&&s.status==='running'){
-          residual.current-=1000/HZ; events.current.push(mask); step(s,mask);
+          residual.current-=1000/HZ;
+          if(Number.isInteger(s.practiceStage))stepPractice(s,mask);
+          else {events.current.push(mask); step(s,mask);}
         }
         if(s.ticks!==prior)setHud(snapshot(s));
         if(s.status!=='running'){
@@ -87,27 +90,40 @@ export default function Skybridge() {
     onPointerDown={e=>{ e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); input.current.pointers.set(e.pointerId,value); }}
     onPointerUp={e=>input.current.pointers.delete(e.pointerId)} onPointerCancel={e=>input.current.pointers.delete(e.pointerId)}
     onLostPointerCapture={e=>input.current.pointers.delete(e.pointerId)}>{icon}<small>{label}</small></button>;
+  const practice = Number.isInteger(hud.practiceStage);
+  const completedPractice = mode==='practice-finished';
+  const nextPractice = completedPractice && hud.practiceStage+1 < PRACTICE_STAGES.length;
+  const pausedOrRunning = mode==='running'||mode==='paused';
+  const startPractice = index => {start(index);stage.current?.scrollIntoView({block:'start'});};
   return <main className={styles.page}>
     <div className={styles.shell}>
       <nav className={styles.nav} aria-label="Game navigation"><Link href="/arcade">← Arcade</Link><Link href="/forest-adventure#forest-chapters">Forest chapters ↗</Link></nav>
       <header className={styles.hero}>
-        <p>FOREST ADVENTURE / CHAPTER 06 BONUS</p><h1>Skybridge <em>Trials</em></h1>
-        <div>Cross the canopy, chase your ghost and make every jump count.</div>
+        <p>FOREST ADVENTURE / LEVEL 00 PROLOGUE</p><h1>Skybridge <em>Trials</em></h1>
+        <div>Warm up for Forest Adventure, then chase your best time whenever you want.</div>
       </header>
       <section ref={stage} className={styles.cabinet} tabIndex={0} aria-label="Skybridge play area" onKeyDown={keydown}
         onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))input.current.keys.clear();}}>
         <div className={styles.hud}>
-          <div><small>TRIAL TIME</small><strong>{timeText(totalTicks(hud))}</strong></div>
-          <div><small>CRYSTALS</small><strong>{countGems(hud.gems)} / 12</strong></div>
-          <div><small>CHECKPOINT</small><strong>{hud.gate} / 3</strong></div>
+          <div><small>{practice?'PRACTICE TIME':'TRIAL TIME'}</small><strong>{timeText(totalTicks(hud))}</strong></div>
+          <div><small>CRYSTALS</small><strong>{countGems(hud.gems)}{practice?'':' / 12'}</strong></div>
+          <div><small>{practice?'PRACTICE SECTION':'CHECKPOINT'}</small><strong>{practice?hud.practiceStage+1:hud.gate} / {practice?4:3}</strong></div>
         </div>
         <div className={styles.screen}>
           <canvas ref={canvas} width={WIDTH*2} height={HEIGHT*2} aria-label="Forest skybridge course" />
           {mode!=='running'&&<div className={styles.overlay}>
-            <p className={styles.eyebrow}>{mode==='finished' ? newBest ? 'NEW PERSONAL RECORD' : 'RUN COMPLETE' : mode==='timeout'?'TIME LIMIT REACHED':mode==='paused'?'TRIAL PAUSED':'FREE TO PLAY · NO WALLET'}</p>
-            <h2>{mode==='finished' ? `${medal(hud)} finish` : mode==='timeout'?'Try another run':mode==='paused'?'Take a breath':'Race the canopy'}</h2>
-            <p>{mode==='finished'? `${timeText(totalTicks(hud))} · ${countGems(hud.gems)}/12 crystals · +${hud.falls*2}s from falls` : mode==='timeout'?'Reach the flag before one minute of course time.':mode==='paused'?'Your timer is stopped.':'Three checkpoints. One finish line.'}</p>
-            <button type="button" className={styles.primary} onClick={mode==='paused'?toggle:start}>{mode==='paused'?'Resume':mode==='ready'?'Start trial':'Race again'} ↗</button>
+            <p className={styles.eyebrow}>{completedPractice?'PRACTICE COMPLETE':mode==='finished' ? newBest ? 'NEW PERSONAL RECORD' : 'RUN COMPLETE' : mode==='timeout'?'TIME LIMIT REACHED':mode==='paused'?'TRIAL PAUSED':'FREE TO PLAY · NO WALLET'}</p>
+            <h2>{completedPractice?PRACTICE_STAGES[hud.practiceStage].name:mode==='finished' ? `${medal(hud)} finish` : mode==='timeout'?'Try another run':mode==='paused'?'Take a breath':'Race the canopy'}</h2>
+            <p>{completedPractice?'Practice rounds do not change your record.':mode==='finished'? `${timeText(totalTicks(hud))} · ${countGems(hud.gems)}/12 crystals · +${hud.falls*2}s from falls` : mode==='timeout'?(practice?'Reach the next checkpoint or finish line within one minute.':'Reach the flag before one minute of course time.'):mode==='paused'?'Your timer is stopped.':'Three checkpoints. One finish line.'}</p>
+            <div className={styles.resultActions}>
+            <button type="button" className={styles.primary} onClick={()=>{
+              if(mode==='paused')toggle();
+              else if(nextPractice)start(hud.practiceStage+1);
+              else if(practice&&!completedPractice)start(hud.practiceStage);
+              else start();
+            }}>{mode==='paused'?'Resume':mode==='ready'?'Start trial':nextPractice?'Next section':completedPractice?'Run full trial':practice?'Retry section':'Race again'} ↗</button>
+              {mode==='finished'&&<Link href="/forest-adventure#forest-chapters" className={styles.nextChapter}>Continue to Forest ↗</Link>}
+            </div>
           </div>}
         </div>
         <div className={styles.controls}>
@@ -115,7 +131,16 @@ export default function Skybridge() {
           <button type="button" className={styles.pause} onClick={toggle} disabled={mode!=='running'&&mode!=='paused'}>{mode==='paused'?'Resume':'Pause'}</button>
           {button('Jump','▲',JUMP)}
         </div>
-        <div className={styles.meter} role="progressbar" aria-label="Course progress" aria-valuenow={Math.floor(Math.min(1,hud.x/207400)*100)}><span style={{width:`${Math.min(1,hud.x/207400)*100}%`}}/></div>
+        <div className={styles.meter} role="progressbar" aria-label={practice?"Practice section progress":"Course progress"} aria-valuenow={routeProgress(hud)}><span style={{width:`${routeProgress(hud)}%`}}/></div>
+      </section>
+      <section className={styles.practice} aria-labelledby="skybridge-practice">
+        <h2 id="skybridge-practice">Practice the route</h2>
+        <p>Learn one section at a time before you race the full course. Practice never changes your personal record.</p>
+        <div className={styles.practiceGrid}>
+          {PRACTICE_STAGES.map((s,i)=><button type="button" key={s.name} disabled={pausedOrRunning} onClick={()=>startPractice(i)}>
+            <span>SECTION {i+1}</span><strong>{s.name}</strong><small>{s.focus}</small>
+          </button>)}
+        </div>
       </section>
       <div className={styles.details}>
         <section><h2>Personal record</h2><strong>{best?timeText(totalTicks(best)):'No completed run yet'}</strong><p>{best?'Your best route replays as a blue ghost on the next attempt.':'Finish a run to unlock your ghost. Records stay on this device.'}</p></section>

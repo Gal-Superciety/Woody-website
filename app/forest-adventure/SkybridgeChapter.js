@@ -12,9 +12,9 @@ export default function SkybridgeChapter({ standalone = false, busy = false }) {
       className="forest-chapter-card forest-skybridge-card"
       data-tone="violet"
     >
-      <span className="forest-card-top"><span>CHAPTER 06 · BONUS</span><span>Time trial</span></span>
+      <span className="forest-card-top"><span>LEVEL 00 · PROLOGUE</span><span>Warm-up</span></span>
       <strong>Skybridge Trials</strong>
-      <span className="forest-card-foot">{busy ? 'Available after this run' : <>Race your ghost · No wallet needed <span aria-hidden="true">↗</span></>}</span>
+      <span className="forest-card-foot">{busy ? 'Available after this run' : <>Easy entry · Optional timed run <span aria-hidden="true">↗</span></>}</span>
     </Card>
   );
 }
