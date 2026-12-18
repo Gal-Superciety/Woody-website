@@ -5,6 +5,7 @@ import { createForestAudio } from './audio';
 import { formatElapsedTime, runDurationMs } from './runTime.mjs';
 import { CHASE_START, CHASE_LIP, CHASE_EXIT, createDragonChase, dragonChaseSurfaces, stepDragonChase } from './dragonChase.mjs';
 import { renderForest2D } from './renderer2d.mjs';
+import { forestViewport } from './renderBudget.mjs';
 import { FOREST_CHAPTER_COUNT, FOREST_SHADOW_BOSS_CHAPTER } from '../lib/forestCampaignLimits.mjs';
 import { CAMPAIGN as LEVELS, FOREST_FLOOR as FLOOR, LEGACY_WATER, NEW_MAPS, bonusMedal, coinRushConfig, stepCoinRush } from './campaign.mjs';
 import { createDragonGuardian, createSmallDragon, dragonVolley, hitDragon } from './dragons.mjs';
@@ -312,16 +313,19 @@ export default function ForestAdventure(){
  },[pause,resume]);
  useEffect(()=>{
   if(!canPlay)return;
-  const ctx=canvas.current?.getContext('2d');if(!ctx)return;
-  let alive=true,previous=0,uiClock=0;
+  const surface=canvas.current,ctx=surface?.getContext('2d');if(!ctx)return;
+  const stage=surface.parentElement;
+  let alive=true,previous=0,uiClock=0,lastPaint=null;
+  let viewport=forestViewport(stage?.clientWidth,stage?.clientHeight,H,W);
+  const measure=()=>{viewport=forestViewport(stage?.clientWidth,stage?.clientHeight,H,W);};
+  const observer=stage&&typeof ResizeObserver!=='undefined'?new ResizeObserver(measure):null;
+  if(observer)observer.observe(stage);else window.addEventListener('resize',measure);
   const draw=(now)=>{
    if(!alive)return;
-   // Expand the actual world viewport instead of stretching a 16:9 picture.
-   // Keep the original 540-unit vertical scale so WOODY stays proportional.
-   const stage=canvas.current?.parentElement;
-   const ratio=stage?.clientHeight?stage.clientWidth/stage.clientHeight:W/H;
-   const viewW=Math.max(W,Math.min(2400,Math.round(H*ratio)));
-   if(canvas.current&&canvas.current.width!==viewW)canvas.current.width=viewW;
+   // Resizes affect the viewport and raster, not world physics or jump timing.
+   const {logicalWidth:viewW,backingWidth,backingHeight}=viewport;
+   const resized=surface.width!==backingWidth||surface.height!==backingHeight;
+   if(resized){surface.width=backingWidth;surface.height=backingHeight;}
    const dt=Math.min((now-previous)/1000||0,.035);previous=now;
    const g=game.current;
    if(g?.bonus&&!g.ended&&!g.paused){
@@ -578,12 +582,21 @@ export default function ForestAdventure(){
     }
     if(g.ended||uiClock>.12){setHud({score:g.score,lives:g.lives,progress:g.won?100:Math.max(0,Math.min(100,Math.floor((p.x-g.config.start)/(g.config.end-g.config.start)*100))),boost:p.doubleJump,ammo:p.flame,remaining:Math.ceil(g.remaining),notice:g.elapsed<g.noticeUntil?g.notice:''});uiClock=0;}
    }
-   const cam=g?.camera||0,clock=g?.elapsed??now/1000;
-   renderForest2D(ctx,{g,cam,viewW,H,WORLD:g?.world||WORLD,FLOOR,solids:g?.solids||solids,clock,sprite:sprite.current,smallDragonSprite:smallDragonSprite.current,guardianDragonSprite:guardianDragonSprite.current});
+   const active=Boolean(g&&!g.ended&&!g.paused);
+   const elapsed=g?.elapsed??0;
+   const playerImage=sprite.current,smallDragon=smallDragonSprite.current,guardianDragon=guardianDragonSprite.current;
+   if(active||resized||!lastPaint||lastPaint.g!==g||lastPaint.elapsed!==elapsed||lastPaint.viewW!==viewW||
+       lastPaint.playerImage!==playerImage||lastPaint.smallDragon!==smallDragon||lastPaint.guardianDragon!==guardianDragon){
+     ctx.setTransform(backingWidth/viewW,0,0,backingHeight/H,0,0);
+     renderForest2D(ctx,{g,cam:g?.camera||0,viewW,H,WORLD:g?.world||WORLD,FLOOR,solids:g?.solids||solids,
+       clock:elapsed,sprite:playerImage,smallDragonSprite:smallDragon,guardianDragonSprite:guardianDragon});
+     if(!active)lastPaint={g,elapsed,viewW,playerImage,smallDragon,guardianDragon};
+     else lastPaint=null;
+   }
    raf.current=requestAnimationFrame(draw);
   };
   raf.current=requestAnimationFrame(draw);
-  return()=>{alive=false;cancelAnimationFrame(raf.current);};
+  return()=>{alive=false;cancelAnimationFrame(raf.current);observer?.disconnect();window.removeEventListener('resize',measure);};
  },[canPlay,playerWallet,saveResult,applyProgress]);
  const press=(key,down)=>{const g=game.current;if(g&&!g.paused&&!g.ended)g.keys[key]=down;};
  const control=(key,label)=>(
