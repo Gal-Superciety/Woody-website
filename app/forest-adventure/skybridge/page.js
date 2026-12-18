@@ -89,9 +89,9 @@ export default function Skybridge() {
     onLostPointerCapture={e=>input.current.pointers.delete(e.pointerId)}>{icon}<small>{label}</small></button>;
   return <main className={styles.page}>
     <div className={styles.shell}>
-      <nav className={styles.nav} aria-label="Game navigation"><Link href="/arcade">← Arcade</Link><Link href="/forest-adventure">Forest Adventure ↗</Link></nav>
+      <nav className={styles.nav} aria-label="Game navigation"><Link href="/arcade">← Arcade</Link><Link href="/forest-adventure#forest-chapters">Forest chapters ↗</Link></nav>
       <header className={styles.hero}>
-        <p>WOODY ARCADE / TIME TRIAL 01</p><h1>Skybridge <em>Trials</em></h1>
+        <p>FOREST ADVENTURE / CHAPTER 06 BONUS</p><h1>Skybridge <em>Trials</em></h1>
         <div>Cross the canopy, chase your ghost and make every jump count.</div>
       </header>
       <section ref={stage} className={styles.cabinet} tabIndex={0} aria-label="Skybridge play area" onKeyDown={keydown}

@@ -106,7 +106,8 @@
  .forest-arcade[data-active=true] .forest-toolbar { margin-bottom:0; border-bottom:0; }
 }
 
-.forest-trial-link{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 12px;min-height:44px;margin:0 0 10px;padding:5px 12px;border:1px solid #685d88;border-radius:10px;background:#272641;color:#d9defd;font-size:.82rem;font-weight:800}
-.forest-trial-link span{font-size:.64rem;letter-spacing:.11em;color:#e3c5fc}
-.forest-trial-link:hover{border-color:#a6e6cb}
-.forest-trial-link:focus-visible{outline:2px solid #c0fadf;outline-offset:2px}
+.forest-chapter-card.forest-skybridge-card{border-color:#685d88;background:radial-gradient(ellipse at 86% 20%,#443362,transparent 58%),#1d2240;color:#f0eefe;text-decoration:none}
+.forest-skybridge-card:hover{border-color:#b9ebdd}
+.forest-skybridge-card:focus-visible{outline:2px solid #c0fadf;outline-offset:3px}
+#forest-chapters{scroll-margin-top:96px}
+.forest-skybridge-card[aria-disabled=true]{opacity:.64;cursor:default}

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useEffect, useState } from 'react';
 import ForestProfileRegistration from '../app/ForestProfileRegistration';
+import SkybridgeChapter from './SkybridgeChapter';
 import { forestRequest } from '../lib/forestRequest.mjs';
 import { restoreVerifiedWalletSession } from '../lib/verifiedWalletSession.mjs';
 
@@ -61,7 +62,7 @@ export default function ForestPlayerGate({ onReady, onTryDemo }) {
           <p className="forest-kicker">WOODY ARCADE <span>/</span> PLATFORMER</p>
           <h1>Forest <em>Adventure</em></h1>
           <p>Explore five regions, outrun dragons and race the clock in a coin rush after each chapter.</p>
-          <div className="forest-landing-tags"><span>5 CHAPTERS</span><span>TOUCH + KEYBOARD</span><span>FREE TO PLAY</span></div>
+          <div className="forest-landing-tags"><span>5 CAMPAIGN CHAPTERS + 1 BONUS</span><span>TOUCH + KEYBOARD</span><span>FREE TO PLAY</span></div>
           <a href="#leaderboard">View public rankings <span aria-hidden="true">↓</span></a>
         </div>
         <div className="forest-landing-art" aria-hidden="true"><Image src="/woody-hero.png" alt="" width={729} height={1024} priority sizes="(max-width: 680px) 140px, 250px" /></div>
@@ -72,6 +73,7 @@ export default function ForestPlayerGate({ onReady, onTryDemo }) {
           <p className="mt-2 text-sm text-emerald-100/75">Play Chapter 1 and its timed Coin Rush. Demo runs don’t save progress or count toward rankings.</p>
           <button type="button" onClick={onTryDemo} className="mt-4 rounded-xl bg-emerald-400 px-5 py-3 font-black text-slate-950 hover:bg-emerald-300">Try the free demo →</button>
         </div>
+        <SkybridgeChapter standalone />
         {state === 'checking-session' || state === 'loading' ? (
           <p role="status" className="rounded-xl bg-slate-900/80 p-4 text-sm text-white/70">{state === 'loading' ? 'Checking your player profile…' : 'Checking your wallet connection…'}</p>
         ) : null}

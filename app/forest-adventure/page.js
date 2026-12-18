@@ -10,6 +10,7 @@ import { CAMPAIGN as LEVELS, FOREST_FLOOR as FLOOR, LEGACY_WATER, NEW_MAPS, bonu
 import { createDragonGuardian, createSmallDragon, dragonVolley, hitDragon } from './dragons.mjs';
 import Leaderboard from './Leaderboard';
 import ForestPlayerGate from './ForestPlayerGate';
+import SkybridgeChapter, { SKYBRIDGE_PATH } from './SkybridgeChapter';
 import './forest-arcade.css';
 import {
  EMPTY_FOREST_PROGRESS, cacheForestDeviceProgress, enqueueForestRun, flushForestRuns,
@@ -623,7 +624,6 @@ export default function ForestAdventure(){
      <div><p className="forest-kicker">WOODY ARCADE <span>/</span> PLATFORMER</p><h1>Forest Adventure</h1></div>
      <div className="forest-profile"><span className="forest-profileDot" aria-hidden="true"/><div><span>PLAYER</span><strong>{demo?'Guest demo':playerName}</strong></div>{demo?<button type="button" className="forest-subtle" onClick={leaveDemo}>Exit demo</button>:<a href="#leaderboard">Rankings <span aria-hidden="true">↗</span></a>}</div>
    </header>
-   {mode==='ready'&&<Link href="/forest-adventure/skybridge" className="forest-trial-link"><span>NEW MODE · SKYBRIDGE TRIALS</span> Race your ghost ↗</Link>}
    <section ref={arcade} aria-label="Forest Adventure game" className="forest-arcade" data-active={mode!=='ready'} data-tone={bonus?'gold':current.tone}>
     <div className="forest-toolbar">
       <div className="forest-chapter"><span className="forest-chapterNumber">{String(chapter).padStart(2,'0')}</span><div><span>{bonus?'BONUS ROUND':demo?'DEMO · CHAPTER 1':'CHAPTER '+chapter+' / '+FOREST_CHAPTER_COUNT}</span><strong>{bonus?'Coin Rush':current.name}</strong></div></div>
@@ -650,9 +650,12 @@ export default function ForestAdventure(){
           {bonusDone&&<p className="forest-recap">{hud.score} / {bonusTotal} coins · {bonusMedal(hud.score,bonusTotal)}</p>}
           {mode==='paused'&&<p className="forest-recap">Your timer is paused.</p>}
           <div className="forest-overlay-actions">
-            <button type="button" className="forest-primary" onClick={overlayAction}>
+            {bonusDone&&done&&!demo ? <>
+              <Link href={SKYBRIDGE_PATH} className="forest-primary">Play Chapter 6 bonus ↗</Link>
+              <button type="button" className="forest-subtle" onClick={goToChapters}>Back to base camp</button>
+            </> : <button type="button" className="forest-primary" onClick={overlayAction}>
               <Icon name="play"/>{overlayButton}
-            </button>
+            </button>}
             {!demo&&(mode==='over'||(bonusDone&&!done))&&<button type="button" className="forest-subtle" onClick={goToChapters}>Chapter select</button>}
           </div>
         </div>
@@ -669,10 +672,11 @@ export default function ForestAdventure(){
    </section>
    {demo&&<section className="forest-basecamp space-y-3" aria-label="About the demo">
      <h2 className="text-xl font-black">A taste of the full adventure</h2>
-     <p className="text-sm text-slate-300">Demo runs don’t save progress or count toward rankings. Connect your wallet to play all five chapters and keep your own records.</p>
+     <p className="text-sm text-slate-300">Demo runs don’t save progress or count toward rankings. Connect your wallet to play the full five-chapter campaign and keep your records.</p>
      <Link href="/profile?returnTo=%2Fforest-adventure" className="inline-flex min-h-11 items-center rounded-xl bg-emerald-400 px-4 font-black text-slate-950 hover:bg-emerald-300">Connect for the full adventure ↗</Link>
+     <SkybridgeChapter standalone />
    </section>}
-   {!demo&&<section className="forest-basecamp" aria-label="Chapters and records">
+   {!demo&&<section id="forest-chapters" className="forest-basecamp" aria-label="Chapters and records">
      <div className="forest-section-heading"><div><p className="forest-kicker">BASE CAMP</p><h2 ref={chapterHeading} tabIndex={-1}>Choose your trail</h2></div><div className="forest-best"><Icon name="star"/><span>PERSONAL BEST<strong>{best.toLocaleString()}</strong></span></div></div>
      <div className="forest-chapter-grid">{LEVELS.map((level,i)=>{
        const number=i+1,locked=number>unlocked,active=number===chapter;
@@ -681,7 +685,7 @@ export default function ForestAdventure(){
          <span className="forest-card-top"><span>CHAPTER {String(number).padStart(2,'0')}</span>{locked?<Icon name="lock"/>:<span>{level.difficulty}</span>}</span>
          <strong>{level.name}</strong><span className="forest-card-foot">{locked?'Locked':records.times[number]?'Best '+clockText(records.times[number]):'Time limit '+clockText(level.seconds)}</span>
        </button>;
-     })}</div>
+     })}<SkybridgeChapter busy={mode==='playing'||mode==='paused'||mode==='won'} /></div>
      <div className="forest-bottom"><p role="status" className="forest-sync" data-sync={syncStatus}><span aria-hidden="true"/>{syncStatus==='saving'?'Saving your run…':syncStatus==='saved'?'Run saved to your profile':syncStatus==='pending'?'Cloud sync unavailable. Finished runs are queued on this device.':syncStatus==='loading'?'Syncing your player profile…':'Progress sync enabled'}</p>{records.bossWins>0&&<span className="forest-trophy">🏆 Forest Conqueror · {records.bossWins} victories</span>}</div>
      <details className="forest-guide"><summary>How to play</summary><div><p><strong>Keyboard:</strong> A / D or ← / → to move; Space / ↑ / W to jump; F to fire; P to pause. <strong>Touch:</strong> hold the on-screen controls.</p><p>Collect coins for points and reach the portal before time runs out. Blue crystals give three double jumps; amber orbs give five fireballs. Jump over logs and stumps and move quickly off cracked platforms.</p><p>A chapter timeout costs one life. After each chapter, collect coins against a shorter timer to earn a bonus medal. Bonus coins are not added to public scores.</p><p><strong>Chapter 2:</strong> when the dragon appears, keep moving and jump the two gaps in the rope bridge. If you fall, you can retry from the bridge checkpoint.</p></div></details>
    </section>}
@@ -693,6 +697,6 @@ export default function ForestAdventure(){
      {legacyStatus==='failed'&&<p role="status" className="mt-2">Import could not be confirmed. Retry with this same profile.</p>}
    </section>}
    <Leaderboard />
-   <p className="forest-footer">WOODY Forest Adventure · Five chapters and five coin rushes.</p>
+   <p className="forest-footer">WOODY Forest Adventure · Five campaign chapters, five Coin Rush rounds and the Skybridge bonus.</p>
  </main>;
 }
