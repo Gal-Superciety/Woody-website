@@ -19,3 +19,72 @@
 @keyframes pointerBounce{to{transform:translateY(3px)}}
 @media(max-width:540px){.reels{grid-template-columns:repeat(3,minmax(52px,62px));grid-template-rows:repeat(3,58px);gap:5px}.reel{font-size:30px}.slotFrame{padding:7px}.wheel{width:139px;height:139px}}
 @media(prefers-reduced-motion:reduce){.wheel{transition:none}.pointerActive{animation:none}}
+
+/* Cabinet finish: clearer gameplay surfaces and controls on small screens. */
+.page { background: radial-gradient(ellipse at 82% 4%, #263b32, transparent 40%), #0a1119; }
+.hero { border-color: #9cbe9a32; }
+.heroCopy p,.walletNote { color: #b6c6cb; font-size: .92rem; }
+.creditCard { border-color: #efc78948; background: #192321; padding: 11px 14px; }
+.creditCard span,.creditCard small { color: #bfc9bf; font-size: .7rem; }
+.creditCard strong,.betControl strong,.roundSummary dd { font-variant-numeric: tabular-nums; }
+.creditCard strong { font-size: 1.07rem; }
+.cta, .notice button { min-height: 44px; }
+.gameCard {
+  border-radius: 16px;
+  background: linear-gradient(145deg,#172729,#131b24 77%);
+  box-shadow: inset 0 1px #ffffff12, 0 9px 22px #0003;
+}
+.gameCard:hover:not(:disabled), .active { border-color: #efc789a8; background: linear-gradient(145deg,#263a32,#18232a); }
+.gameCard strong { font-size: clamp(.88rem, 2vw, 1.08rem); }
+.gameCard small { color: #bdc9ce; font-size: .78rem; }
+.gameCard:disabled,.color:disabled,.betControl button:disabled,.secondaryButton:disabled { cursor: not-allowed; opacity: .63; }
+.table {
+  border-radius: 20px; border-color: #e3c18d54;
+  background: linear-gradient(148deg,#252f32,#111b24 55%,#17262a);
+  box-shadow: inset 0 1px #fff2, 0 19px 48px #0007;
+}
+.tableHeader h2 { font-size: clamp(1.35rem,4vw,2rem); }
+.playArea { background: radial-gradient(ellipse at 48% 40%,#23443b,#0d1d23 75%); padding-inline: clamp(9px, 2vw, 20px); }
+.slotFrame { background: linear-gradient(145deg,#413729,#101d24 58%); border-color: #ffce8a9e; }
+.reels { grid-template-columns: repeat(3,minmax(52px,74px)); }
+.reel { color: #3a2518; text-shadow: 0 1px #fff; }
+.paylineLabel { font-size: .65rem; }
+.wheel { width: clamp(148px,27vw,206px); height: clamp(148px,27vw,206px); box-shadow: 0 0 0 4px #655035,0 13px 30px #0009; }
+.wheel span { width: 49px; height: 49px; }
+.message { color: #d3e2e4; font-size: .9rem; line-height: 1.45; min-height: 1.4em; max-width: 46ch; }
+.messageWin { color:#d5ffac; }.messageLoss { color:#ffd0a5; }
+.controls { gap: 8px; max-width: 100%; }
+.betLabel { font-size: .65rem; font-weight: 800; color: #ced9db; }
+.betControl,.primaryButton,.secondaryButton,.color { min-height: 44px; font-size: .78rem; }
+.betControl button { width: 44px; }
+.betControl strong { width: 48px; font-size: .9rem; }
+.primaryButton:hover:not(:disabled) { background: #ffb677; }
+.roundSummary {
+  position: relative; z-index: 1; display: grid; width: min(100%, 470px);
+  grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; margin: 11px 0 0;
+}
+.roundSummary > div { min-width: 0; padding: 8px 6px; text-align: center; border: 1px solid #e7d6a53c; border-radius: 8px; background: #0c2022; }
+.roundSummary dt { font-size: .68rem; line-height: 1.25; color: #c1d6d3; }
+.roundSummary dd { margin: 4px 0 0; color: #f9dfa6; font-size: clamp(.79rem, 3.2vw, 1.08rem); font-weight: 850; overflow-wrap: anywhere; }
+.rulesNote { position: relative; z-index: 1; max-width: 60ch; margin-top: 12px; color: #b9c9c6; font-size: .72rem; line-height: 1.45; text-align: center; }
+.hands { width: 100%; max-width: 760px; display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); align-items: start; text-align: center; }
+.hands small { font-size: .69rem; font-weight: 800; }
+.hands > span { align-self: center; }
+.cardRow { justify-content: center; flex-wrap: wrap; }
+.playingCard { background: linear-gradient(135deg,#fff9e8,#eadcc3); border: 1px solid #fff9db; }
+.hiddenCard { background: repeating-linear-gradient(45deg,#294a31,#294a31 5px,#1d3927 5px,#1d3927 10px); border-color:#67845c; }
+.notice p { color: #b6c4ca; font-size: .77rem; }
+.page :is(a,button):focus-visible { outline: 2px solid #fbe0ac; outline-offset: 3px; }
+.betControl button:focus-visible { outline-offset: -3px; }
+@media (max-width: 540px) {
+  .heroArt { height: 147px; }
+  .gameCard { padding-right: 58px; }
+  .roundSummary { gap: 4px; }
+  .roundSummary > div { padding-inline: 4px; }
+  .cardRow { gap: 4px; }
+  .hands { gap: 6px; }
+}
+.table { scroll-margin-block-start: 94px; }
+.table:focus-visible { outline: 2px solid #fbe0ac; outline-offset: 3px; }
+.breadcrumb a { display: inline-flex; min-height: 44px; align-items: center; color: #b7cacc; }
+.breadcrumb a:hover { color: #ffcb92; }

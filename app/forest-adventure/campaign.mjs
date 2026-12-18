@@ -59,8 +59,13 @@ export function coinRushConfig(chapter){
 /** A self-contained, no-hazard round. Coins don't change the campaign ranking. */
 export function stepCoinRush(game,dt,coinSound){
  if(game.paused||game.ended)return;
+ if(game.remaining<=0){game.ended=true;return;}
+ if(!Number.isFinite(dt)||dt<=0)return;
+ // The last frame may straddle the deadline. Never award pickups reached
+ // only during the part of that frame that is outside the round.
+ dt=Math.min(dt,game.remaining);
  const p=game.player;
- game.elapsed+=dt;game.remaining=Math.max(0,game.remaining-dt);
+ game.elapsed+=dt;game.remaining-=dt;
  const oldBottom=p.y+p.h;
  p.vx=(Number(game.keys.right)-Number(game.keys.left))*290;
  if(p.vx)p.facing=Math.sign(p.vx);

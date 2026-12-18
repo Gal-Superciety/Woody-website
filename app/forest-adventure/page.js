@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createForestAudio } from './audio';
+import { formatElapsedTime, runDurationMs } from './runTime.mjs';
 import { CHASE_START, CHASE_LIP, CHASE_EXIT, createDragonChase, dragonChaseSurfaces, stepDragonChase } from './dragonChase.mjs';
 import { renderForest2D } from './renderer2d.mjs';
 import { FOREST_CHAPTER_COUNT, FOREST_SHADOW_BOSS_CHAPTER } from '../lib/forestCampaignLimits.mjs';
@@ -569,7 +570,7 @@ export default function ForestAdventure(){
         g.reported=true;
         void saveResult({
           wallet:playerWallet,id:crypto.randomUUID(),level:g.level,score:Math.round(g.score),
-          durationMs:Math.min(7200000,Math.max(1000,Math.round(g.elapsed*1000))),
+          durationMs:runDurationMs(g.elapsed),
           completed:Boolean(g.won),
         });
       }
@@ -643,7 +644,7 @@ export default function ForestAdventure(){
         <div className="forest-overlay-card">
           <p className="forest-kicker">{overlayLabel}</p>
           <h2>{overlayTitle}</h2>
-          {runEnded&&<p className="forest-recap">{game.current?.score.toLocaleString()} points <span>·</span> {clockText(Math.ceil(game.current?.elapsed||0))} elapsed</p>}
+          {runEnded&&<p className="forest-recap">{game.current?.score.toLocaleString()} points <span>·</span> {formatElapsedTime(game.current?.elapsed||0)} elapsed</p>}
           {mode==='won'&&<p className="forest-recap">Collect as many coins as you can before the bonus timer runs out.</p>}
           {bonusDone&&<p className="forest-recap">{hud.score} / {bonusTotal} coins · {bonusMedal(hud.score,bonusTotal)}</p>}
           {mode==='paused'&&<p className="forest-recap">Your timer is paused.</p>}

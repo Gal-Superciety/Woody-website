@@ -81,3 +81,27 @@
 .forest-arcade[data-tone=gold]{--chapter-accent:#ffe08b;border-color:#a17841;background:linear-gradient(145deg,#32241a,#131c1c 48%,#171d26)}
 .forest-arcade[data-tone=gold] .forest-overlay-card{border-color:#a27e4d;background:linear-gradient(125deg,#2c2821,#151c22)}
 @media (min-width:800px){.forest-chapter-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+
+/* Sharper chapter HUD and mission panels, without changing the game viewport. */
+.forest-toolbar { border-bottom: 1px solid #b2dfad18; margin-bottom: 6px; }
+.forest-metrics>div {
+ background: linear-gradient(150deg,#142522,#0b1718);
+ border-color:#365449;
+ box-shadow: inset 0 1px #f4ffee12;
+}
+.forest-metrics>div span { color:#bcd3ca; }
+.forest-metrics strong,.forest-recap,.forest-card-foot { font-variant-numeric: tabular-nums; }
+.forest-metrics>div[data-danger=true] { background:#421f1b; border-color:#a4473a; }
+.forest-stage { box-shadow: 0 8px 22px #030e1066; }
+.forest-overlay-card { border-color:#70a583; box-shadow: 0 18px 58px #06120fa0,inset 0 1px #d9ffde28; }
+.forest-arcade[data-tone=gold] .forest-overlay-card { border-color:#b39461; }
+.forest-chapter-card { background:linear-gradient(148deg,#172b25,#0e1b1b); }
+.forest-chapter-card[aria-pressed=true] { box-shadow:inset 0 0 0 1px #c5eb8b38; }
+.forest-profile button { min-height: 44px; font-size:.75rem; }
+@media(max-width:700px) {
+ .forest-toolbar { margin-bottom:4px; }
+ .forest-metrics>div { min-height:33px; }
+}
+@media (orientation:landscape) and (pointer:coarse) and (max-height:600px){
+ .forest-arcade[data-active=true] .forest-toolbar { margin-bottom:0; border-bottom:0; }
+}
