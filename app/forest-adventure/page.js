@@ -623,6 +623,7 @@ export default function ForestAdventure(){
      <div><p className="forest-kicker">WOODY ARCADE <span>/</span> PLATFORMER</p><h1>Forest Adventure</h1></div>
      <div className="forest-profile"><span className="forest-profileDot" aria-hidden="true"/><div><span>PLAYER</span><strong>{demo?'Guest demo':playerName}</strong></div>{demo?<button type="button" className="forest-subtle" onClick={leaveDemo}>Exit demo</button>:<a href="#leaderboard">Rankings <span aria-hidden="true">↗</span></a>}</div>
    </header>
+   {mode==='ready'&&<Link href="/forest-adventure/skybridge" className="forest-trial-link"><span>NEW MODE · SKYBRIDGE TRIALS</span> Race your ghost ↗</Link>}
    <section ref={arcade} aria-label="Forest Adventure game" className="forest-arcade" data-active={mode!=='ready'} data-tone={bonus?'gold':current.tone}>
     <div className="forest-toolbar">
       <div className="forest-chapter"><span className="forest-chapterNumber">{String(chapter).padStart(2,'0')}</span><div><span>{bonus?'BONUS ROUND':demo?'DEMO · CHAPTER 1':'CHAPTER '+chapter+' / '+FOREST_CHAPTER_COUNT}</span><strong>{bonus?'Coin Rush':current.name}</strong></div></div>

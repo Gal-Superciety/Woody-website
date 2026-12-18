@@ -1,0 +1,126 @@
+'use client';
+import Link from 'next/link';
+import { useEffect, useRef, useState } from 'react';
+import { beats, countGems, HEIGHT, HZ, JUMP, LEFT, medal, newRun, packTrace, RECORD, replay, RIGHT, step, timeText, totalTicks, WIDTH } from './trial.mjs';
+import { renderTrial } from './scene.mjs';
+import styles from './skybridge.module.css';
+
+const KEYS={ArrowLeft:LEFT, KeyA:LEFT, ArrowRight:RIGHT, KeyD:RIGHT, ArrowUp:JUMP, KeyW:JUMP, Space:JUMP};
+function snapshot(s) { return { ...s }; }
+
+export default function Skybridge() {
+  const canvas=useRef(null), stage=useRef(null), state=useRef(null), events=useRef([]), input=useRef({keys:new Map(),pointers:new Map()});
+  const phase=useRef('ready'), bestRef=useRef(null), ghost=useRef(null), last=useRef(0), residual=useRef(0);
+  const [mode,setMode]=useState('ready'), [hud,setHud]=useState(newRun), [best,setBest]=useState(null), [newBest,setNewBest]=useState(false);
+  const setPhase=next=>{ phase.current=next; setMode(next); };
+  function clearInput() {input.current.keys.clear(); input.current.pointers.clear();}
+  function start() {
+    clearInput(); state.current=newRun(); events.current=[]; ghost.current=bestRef.current?.path??null;
+    last.current=0; residual.current=0; setHud(snapshot(state.current)); setNewBest(false); setPhase('running');
+    stage.current?.focus({preventScroll:true});
+  }
+  function toggle() {
+    if(phase.current!=='running'&&phase.current!=='paused')return;
+    if(phase.current==='running'){clearInput();setPhase('paused');}
+    else { last.current=0; residual.current=0; setPhase('running'); stage.current?.focus({preventScroll:true}); }
+  }
+  useEffect(()=>{
+    try {
+      const prior=replay(localStorage.getItem(RECORD),true);
+      if(prior){bestRef.current=prior;setBest(prior.state);}
+    }catch{}
+    state.current=newRun();
+    let raf=0, renderedState=null, renderedTick=-1;
+    function frame(ts){
+      const s=state.current;
+      if(phase.current==='running'){
+        if(!last.current)last.current=ts;
+        const gap=ts-last.current;
+        if(gap>250){pauseIfRunning();last.current=0;residual.current=0;}
+        else residual.current+=gap;
+        last.current=ts;
+        let mask=0;
+        for(const v of input.current.keys.values())mask|=v;
+        for(const v of input.current.pointers.values())mask|=v;
+        const prior=s.ticks;
+        while(residual.current>=1000/HZ&&s.status==='running'){
+          residual.current-=1000/HZ; events.current.push(mask); step(s,mask);
+        }
+        if(s.ticks!==prior)setHud(snapshot(s));
+        if(s.status!=='running'){
+          clearInput(); setPhase(s.status);
+          if(beats(s,bestRef.current?.state)){
+            const trace=packTrace(events.current), checked=replay(trace,true);
+            if(checked){
+              bestRef.current=checked; setBest(checked.state); setNewBest(true);
+              try{localStorage.setItem(RECORD,trace);}catch{}
+            }
+          }
+        }
+      }
+      if(canvas.current&&(s!==renderedState||s.ticks!==renderedTick)){
+        renderTrial(canvas.current,s,ghost.current);
+        renderedState=s; renderedTick=s.ticks;
+      }
+      raf=requestAnimationFrame(frame);
+    }
+    function keyup(e){input.current.keys.delete(e.code);}
+    function pauseIfRunning(){
+      clearInput();
+      if(phase.current==='running')setPhase('paused');
+    }
+    function onVisibility(){if(document.hidden)pauseIfRunning();}
+    document.addEventListener('visibilitychange',onVisibility);
+    window.addEventListener('blur',pauseIfRunning); window.addEventListener('keyup',keyup);
+    raf=requestAnimationFrame(frame);
+    return()=>{
+      cancelAnimationFrame(raf); window.removeEventListener('blur',pauseIfRunning);
+      window.removeEventListener('keyup',keyup); document.removeEventListener('visibilitychange',onVisibility);
+    };
+  },[]);
+  const keydown=e=>{
+    if(e.code==='Escape'&&(phase.current==='running'||phase.current==='paused')){e.preventDefault();toggle();return;}
+    if(!KEYS[e.code]||phase.current!=='running'||e.target.tagName==='BUTTON')return;
+    e.preventDefault(); input.current.keys.set(e.code,KEYS[e.code]);
+  };
+  const button=(label,icon,value)=><button type="button" className={styles.control} aria-label={label} disabled={mode!=='running'}
+    onPointerDown={e=>{ e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); input.current.pointers.set(e.pointerId,value); }}
+    onPointerUp={e=>input.current.pointers.delete(e.pointerId)} onPointerCancel={e=>input.current.pointers.delete(e.pointerId)}
+    onLostPointerCapture={e=>input.current.pointers.delete(e.pointerId)}>{icon}<small>{label}</small></button>;
+  return <main className={styles.page}>
+    <div className={styles.shell}>
+      <nav className={styles.nav} aria-label="Game navigation"><Link href="/arcade">← Arcade</Link><Link href="/forest-adventure">Forest Adventure ↗</Link></nav>
+      <header className={styles.hero}>
+        <p>WOODY ARCADE / TIME TRIAL 01</p><h1>Skybridge <em>Trials</em></h1>
+        <div>Cross the canopy, chase your ghost and make every jump count.</div>
+      </header>
+      <section ref={stage} className={styles.cabinet} tabIndex={0} aria-label="Skybridge play area" onKeyDown={keydown}
+        onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))input.current.keys.clear();}}>
+        <div className={styles.hud}>
+          <div><small>TRIAL TIME</small><strong>{timeText(totalTicks(hud))}</strong></div>
+          <div><small>CRYSTALS</small><strong>{countGems(hud.gems)} / 12</strong></div>
+          <div><small>CHECKPOINT</small><strong>{hud.gate} / 3</strong></div>
+        </div>
+        <div className={styles.screen}>
+          <canvas ref={canvas} width={WIDTH*2} height={HEIGHT*2} aria-label="Forest skybridge course" />
+          {mode!=='running'&&<div className={styles.overlay}>
+            <p className={styles.eyebrow}>{mode==='finished' ? newBest ? 'NEW PERSONAL RECORD' : 'RUN COMPLETE' : mode==='timeout'?'TIME LIMIT REACHED':mode==='paused'?'TRIAL PAUSED':'FREE TO PLAY · NO WALLET'}</p>
+            <h2>{mode==='finished' ? `${medal(hud)} finish` : mode==='timeout'?'Try another run':mode==='paused'?'Take a breath':'Race the canopy'}</h2>
+            <p>{mode==='finished'? `${timeText(totalTicks(hud))} · ${countGems(hud.gems)}/12 crystals · +${hud.falls*2}s from falls` : mode==='timeout'?'Reach the flag before one minute of course time.':mode==='paused'?'Your timer is stopped.':'Three checkpoints. One finish line.'}</p>
+            <button type="button" className={styles.primary} onClick={mode==='paused'?toggle:start}>{mode==='paused'?'Resume':mode==='ready'?'Start trial':'Race again'} ↗</button>
+          </div>}
+        </div>
+        <div className={styles.controls}>
+          <div>{button('Left','◀',LEFT)}{button('Right','▶',RIGHT)}</div>
+          <button type="button" className={styles.pause} onClick={toggle} disabled={mode!=='running'&&mode!=='paused'}>{mode==='paused'?'Resume':'Pause'}</button>
+          {button('Jump','▲',JUMP)}
+        </div>
+        <div className={styles.meter} role="progressbar" aria-label="Course progress" aria-valuenow={Math.floor(Math.min(1,hud.x/207400)*100)}><span style={{width:`${Math.min(1,hud.x/207400)*100}%`}}/></div>
+      </section>
+      <div className={styles.details}>
+        <section><h2>Personal record</h2><strong>{best?timeText(totalTicks(best)):'No completed run yet'}</strong><p>{best?'Your best route replays as a blue ghost on the next attempt.':'Finish a run to unlock your ghost. Records stay on this device.'}</p></section>
+        <section><h2>How to play</h2><p>Use ← / → and Space, or hold the touch arrows and tap Jump. Falling costs 2 seconds and returns you to the last checkpoint. Crystals break ties.</p><p>Gold ≤ 14s · Silver ≤ 19s · Bronze ≤ 25s. No entries in the public leaderboard, no real prizes.</p></section>
+      </div>
+    </div>
+  </main>;
+}

@@ -105,3 +105,8 @@
 @media (orientation:landscape) and (pointer:coarse) and (max-height:600px){
  .forest-arcade[data-active=true] .forest-toolbar { margin-bottom:0; border-bottom:0; }
 }
+
+.forest-trial-link{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 12px;min-height:44px;margin:0 0 10px;padding:5px 12px;border:1px solid #685d88;border-radius:10px;background:#272641;color:#d9defd;font-size:.82rem;font-weight:800}
+.forest-trial-link span{font-size:.64rem;letter-spacing:.11em;color:#e3c5fc}
+.forest-trial-link:hover{border-color:#a6e6cb}
+.forest-trial-link:focus-visible{outline:2px solid #c0fadf;outline-offset:2px}

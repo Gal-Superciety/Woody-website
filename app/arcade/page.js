@@ -68,13 +68,21 @@ export default function ArcadeHub() {
           <div className={styles.heroCopy}>
             <p className={styles.kicker}>WOODY UNIVERSE <span>/</span> ARCADE</p>
             <h1>WOODY <em>Arcade</em></h1>
-            <p className={styles.intro}>One arcade, two ways to play. Take on the forest campaign or jump into a free mini-game demo.</p>
+            <p className={styles.intro}>Explore the forest campaign, race your own ghost, or try a free mini-game demo.</p>
             <Link href="/profile" className={styles.profile}>My player profile <span aria-hidden="true">↗</span></Link>
           </div>
           <div className={styles.mascot} aria-hidden="true">
             <Image src="/woody-hero.png" alt="" width={729} height={1024} sizes="(max-width: 580px) 118px, 250px" priority />
           </div>
         </header>
+        <Link href="/forest-adventure/skybridge" className={styles.feature}>
+          <div>
+            <p className={styles.kicker}>NEW MODE / FOREST TIME TRIAL</p>
+            <h2>Skybridge Trials</h2>
+            <p>Race across the canopy, earn a medal and challenge your personal-best ghost.</p>
+          </div>
+          <span className={styles.featureAction}>Start free trial ↗</span>
+        </Link>
         <section aria-labelledby="arcade-games">
           <h2 className={styles.sectionTitle} id="arcade-games">Choose a game</h2>
           <div className={styles.grid}>
