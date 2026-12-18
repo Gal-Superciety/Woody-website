@@ -28,7 +28,7 @@ export default function Home() {
             <p className="v2-hero-description">Meet WOODY. One home for market intelligence, the community and a growing world of experiences on MultiversX.</p>
             <nav className={`v2-actions ${styles.actions}`} aria-label="Quick actions">
               <Link href="/buy" className="v2-primary">BUY WOODY <span aria-hidden="true">↗</span></Link>
-              <Link href="/forest-adventure" className="v2-secondary">PLAY FOREST ADVENTURE <span aria-hidden="true">↗</span></Link>
+              <Link href="/forest-adventure" className="v2-secondary">TRY THE FOREST DEMO <span aria-hidden="true">↗</span></Link>
               <Link href="/forest-adventure#leaderboard" className="v2-secondary">SEE GAME RANKINGS <span aria-hidden="true">↗</span></Link>
             </nav>
             <div className="v2-contract"><span>OFFICIAL TOKEN</span><code>WOODY-5f9d9c</code></div>
@@ -58,7 +58,7 @@ export default function Home() {
           <Link href="/app" className="v2-feature v2-feature-main"><span className="v2-feature-top">01 — INTELLIGENCE <span>↗</span></span><div className="v2-feature-graphic" aria-hidden="true"><span className="v2-graphic-ring"/><span className="v2-graphic-core">W</span><span className="v2-graphic-line"/></div><div><span className="v2-feature-tag">THE CONTROL ROOM</span><h3>COMMAND<br/>CENTER</h3><p>Market data, signals and wallet access. Your WOODY dashboard.</p><span className="v2-feature-link">EXPLORE THE DASHBOARD ↗</span></div></Link>
           <div className="v2-feature-stack">
             <Link href="/buy" className="v2-feature v2-feature-buy"><span className="v2-feature-top">02 — TRADING <span>↗</span></span><div><span className="v2-feature-tag">GET STARTED</span><h3>BUY WOODY</h3><p>Explore the available trading routes for the official token.</p><span className="v2-feature-link">FIND TRADING OPTIONS ↗</span></div><span className="v2-feature-symbol" aria-hidden="true">↗</span></Link>
-            <Link href="/arcade" className="v2-feature v2-feature-game"><span className="v2-feature-top">03 — THE ARCADE <span>↗</span></span><div><span className="v2-feature-tag">SEASON 01 / PLAY FREE</span><h3>WOODY<br/>ARCADE</h3><p>Forest Adventure, mini games and a single player profile.</p><span className="v2-feature-link">EXPLORE ARCADE ↗</span></div><span className="v2-feature-symbol" aria-hidden="true">✳</span></Link>
+            <Link href="/arcade" className="v2-feature v2-feature-game"><span className="v2-feature-top">03 — THE ARCADE <span>↗</span></span><div><span className="v2-feature-tag">SEASON 01 / PLAY FREE</span><h3>WOODY<br/>ARCADE</h3><p>Try Forest Adventure without a wallet, then connect to save your full campaign progress.</p><span className="v2-feature-link">EXPLORE ARCADE ↗</span></div><span className="v2-feature-symbol" aria-hidden="true">✳</span></Link>
           </div>
         </div>
       </section>
