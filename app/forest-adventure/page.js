@@ -666,6 +666,7 @@ export default function ForestAdventure(){
             <button type="button" className="forest-primary" onClick={overlayAction}>
               <Icon name="play"/>{overlayButton}
             </button>
+            {demo&&mode!=='ready'&&<button type="button" className="forest-subtle" onClick={leaveDemo}>Leave demo</button>}
             {!demo&&(mode==='over'||(bonusDone&&!done))&&<button type="button" className="forest-subtle" onClick={goToChapters}>Chapter select</button>}
           </div>
         </div>
