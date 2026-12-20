@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { beats, countGems, HEIGHT, HZ, JUMP, LEFT, medal, newPractice, newRun, packTrace, PRACTICE_STAGES, RECORD, replay, RIGHT, routeProgress, step, stepPractice, timeText, totalTicks, WIDTH } from './trial.mjs';
+import { beats, countGems, HEIGHT, HZ, JUMP, LEFT, medal, newPractice, newRun, packTrace, PRACTICE_STAGES, RECORD, replay, RIGHT, routeProgress, shouldRefreshHud, step, stepPractice, timeText, totalTicks, WIDTH } from './trial.mjs';
 import { renderTrial } from './scene.mjs';
 import styles from './skybridge.module.css';
 
@@ -10,19 +10,21 @@ function snapshot(s) { return { ...s }; }
 
 export default function Skybridge() {
   const canvas=useRef(null), stage=useRef(null), state=useRef(null), events=useRef([]), input=useRef({keys:new Map(),pointers:new Map()});
+  const shownHud=useRef(null);
   const phase=useRef('ready'), bestRef=useRef(null), ghost=useRef(null), last=useRef(0), residual=useRef(0);
   const [mode,setMode]=useState('ready'), [hud,setHud]=useState(newRun), [best,setBest]=useState(null), [newBest,setNewBest]=useState(false);
   const setPhase=next=>{ phase.current=next; setMode(next); };
+  function showHud(s) { shownHud.current=snapshot(s); setHud(shownHud.current); }
   function clearInput() {input.current.keys.clear(); input.current.pointers.clear();}
   function start(practiceStage = null) {
     clearInput(); state.current=practiceStage===null?newRun():newPractice(practiceStage);
     events.current=[]; ghost.current=practiceStage===null?(bestRef.current?.path??null):null;
-    last.current=0; residual.current=0; setHud(snapshot(state.current)); setNewBest(false); setPhase('running');
+    last.current=0; residual.current=0; showHud(state.current); setNewBest(false); setPhase('running');
     stage.current?.focus({preventScroll:true});
   }
   function toggle() {
     if(phase.current!=='running'&&phase.current!=='paused')return;
-    if(phase.current==='running'){clearInput();setPhase('paused');}
+    if(phase.current==='running'){clearInput();showHud(state.current);setPhase('paused');}
     else { last.current=0; residual.current=0; setPhase('running'); stage.current?.focus({preventScroll:true}); }
   }
   useEffect(()=>{
@@ -43,13 +45,12 @@ export default function Skybridge() {
         let mask=0;
         for(const v of input.current.keys.values())mask|=v;
         for(const v of input.current.pointers.values())mask|=v;
-        const prior=s.ticks;
         while(residual.current>=1000/HZ&&s.status==='running'){
           residual.current-=1000/HZ;
           if(Number.isInteger(s.practiceStage))stepPractice(s,mask);
           else {events.current.push(mask); step(s,mask);}
         }
-        if(s.ticks!==prior)setHud(snapshot(s));
+        if(shouldRefreshHud(s,shownHud.current))showHud(s);
         if(s.status!=='running'){
           clearInput(); setPhase(s.status);
           if(beats(s,bestRef.current?.state)){
@@ -70,7 +71,7 @@ export default function Skybridge() {
     function keyup(e){input.current.keys.delete(e.code);}
     function pauseIfRunning(){
       clearInput();
-      if(phase.current==='running')setPhase('paused');
+      if(phase.current==='running'){showHud(state.current);setPhase('paused');}
     }
     function onVisibility(){if(document.hidden)pauseIfRunning();}
     document.addEventListener('visibilitychange',onVisibility);

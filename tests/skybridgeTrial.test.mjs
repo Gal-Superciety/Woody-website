@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   beats, COURSE, countGems, GEMS, JUMP, MAX_TICKS, medal, newPractice, newRun, packTrace, PENALTY,
-  replay, RIGHT, routeProgress, step, stepPractice, timeText, totalTicks,
+  replay, RIGHT, routeProgress, shouldRefreshHud, step, stepPractice, timeText, totalTicks,
 } from '../app/forest-adventure/skybridge/trial.mjs';
 
 function completeRoute(practiceStage = null) {
@@ -76,4 +76,17 @@ test('each practice section stops at its own goal and cannot win a medal or reco
   assert.throws(()=>newPractice(-1),RangeError);
   assert.throws(()=>newPractice(4),RangeError);
   assert.throws(()=>newPractice(1.5),RangeError);
+});
+
+test('the Skybridge display skips unchanged frames but immediately shows score events and the final exact time', () => {
+  const prior = newRun();
+  assert.equal(shouldRefreshHud(prior, null), true);
+  assert.equal(shouldRefreshHud({ ...prior, ticks: 5 }, prior), false);
+  assert.equal(shouldRefreshHud({ ...prior, ticks: 6 }, prior), true);
+  for (const change of [{ gems: 1 }, { falls: 1 }, { gate: 1 }, { status: 'finished' }, { status: 'timeout' }, { status: 'practice-finished' }]) {
+    assert.equal(shouldRefreshHud({ ...prior, ticks: 1, ...change }, prior), true);
+  }
+  const {s,trace}=completeRoute();
+  assert.equal(timeText(totalTicks(s)), '0:09.433');
+  assert.deepEqual(replay(trace).state,s);
 });

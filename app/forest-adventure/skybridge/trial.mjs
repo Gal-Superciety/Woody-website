@@ -8,6 +8,13 @@ export const WIDTH = 420;
 export const HEIGHT = 244;
 export const PLAYER = { w: 17, h: 24 };
 export const RECORD = 'woody:skybridge:v1';
+// The simulation and ghost remain at 60 Hz. DOM time need not re-render at
+// that frequency, but crystals, penalties, checkpoints and results stay immediate.
+export function shouldRefreshHud(state, shown) {
+  return !shown || state.status !== shown.status || state.gems !== shown.gems ||
+    state.falls !== shown.falls || state.gate !== shown.gate || state.ticks - shown.ticks >= 6;
+}
+
 export const COURSE = [
   [0, 172, 202], [224, 120, 194], [395, 120, 176],
   [567, 138, 202], [764, 92, 178], [908, 96, 155],

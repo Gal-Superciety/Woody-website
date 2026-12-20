@@ -73,7 +73,9 @@ export function renderTrial(canvas,s,ghostPath) {
   });
   for (let i=0;i<GEMS.length;i++){
     if(s.gems&(1<<i))continue;
-    const [gx,gy]=GEMS[i], by=gy+Math.sin(tick*.12+i)*2;
+    const [gx,gy]=GEMS[i];
+    if(gx<camera-10||gx>camera+WIDTH+10)continue;
+    const by=gy+Math.sin(tick*.12+i)*2;
     orb(c,gx,by,9,'#e9ac5840');
     shape(c,[[gx,by-6],[gx+5,by],[gx,by+6],[gx-5,by]],'#ffd477');
     shape(c,[[gx,by-6],[gx+5,by],[gx,by+1],[gx-5,by]],'#fff0ac');
