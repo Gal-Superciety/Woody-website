@@ -1,6 +1,7 @@
 import { drawDragonBridge, drawChasingDragon } from './dragonChaseArt.mjs';
 import { drawWoodyRunner } from './woodyRunner.mjs';
 import { biomeFor, paintBiome } from './biomes.mjs';
+import { visibleForestSpan } from './renderBudget.mjs';
 // Original 2D side-scrolling art for WOODY Forest Adventure.
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 const polygon=(ctx,points,fill,stroke,width=1)=>{ctx.beginPath();ctx.moveTo(points[0][0],points[0][1]);for(let i=1;i<points.length;i++)ctx.lineTo(points[i][0],points[i][1]);ctx.closePath();ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke();}};
@@ -113,13 +114,13 @@ function drawShadow(ctx,p,g,cam,FLOOR,solids){
  const height=Math.max(0,under.y-bottom),size=1-clamp(height/470,0,.65),alpha=.32*(1-clamp(height/300,0,.75)),x=center-cam,y=under.y+2;
  ctx.save();ctx.globalAlpha=alpha;ctx.fillStyle='#132524';ctx.shadowColor='#162322';ctx.shadowBlur=6;ctx.beginPath();ctx.ellipse(x,y,24*size,7*size,0,0,Math.PI*2);ctx.fill();ctx.restore();
 }
-function drawItems(ctx,g,clock,cam,FLOOR,H){
- for(const c of g?.coins||[])coin(ctx,c,clock,cam);
- for(const power of g?.powerups||[]){if(power.taken)continue;const x=power.x-cam,y=power.y+Math.sin(clock*3+power.x)*6;ctx.save();ctx.translate(x,y);ctx.rotate(clock*.7);ctx.shadowColor='#72f2ff';ctx.shadowBlur=20;const grad=ctx.createLinearGradient(-15,-15,15,15);grad.addColorStop(0,'#dcffff');grad.addColorStop(.5,'#66e8f6');grad.addColorStop(1,'#4489c2');polygon(ctx,[[0,-19],[15,0],[0,19],[-15,0]],grad,'#d8ffff',2);ctx.restore();}
- for(const f of g?.flames||[]){if(f.taken)continue;const x=f.x-cam,y=f.y+Math.sin(clock*3+f.x)*5;ctx.save();ctx.shadowColor='#ff8d32';ctx.shadowBlur=17;ctx.fillStyle='#ffb537';ctx.beginPath();ctx.arc(x,y,12,0,Math.PI*2);ctx.fill();ctx.fillStyle='#ef5428';ctx.beginPath();ctx.moveTo(x,y-16);ctx.bezierCurveTo(x-15,y+1,x-7,y+12,x,y+9);ctx.bezierCurveTo(x+12,y+11,x+13,y-4,x+4,y-12);ctx.bezierCurveTo(x+5,y-2,x-1,y+1,x,y-16);ctx.fill();ctx.restore();}
- for(const s of g?.shots||[]){const x=s.x-cam,y=s.y;ctx.save();ctx.shadowColor='#ff751e';ctx.shadowBlur=17;ctx.fillStyle='#ffc33f';ctx.beginPath();ctx.ellipse(x,y,9,7,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff0a5';ctx.beginPath();ctx.arc(x+Math.sign(s.vx)*2,y-1,3,0,Math.PI*2);ctx.fill();ctx.restore();}
- for(const s of g?.enemyShots||[]){const x=s.x-cam,y=s.y;ctx.save();ctx.shadowColor=s.kind==='dragon-fire'?'#ff542a':'#ca54f2';ctx.shadowBlur=14;ctx.fillStyle=s.kind==='dragon-fire'?'#ff9d34':'#d67afa';ctx.beginPath();ctx.arc(x,y,8,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff0b3';ctx.beginPath();ctx.arc(x-2,y-2,2.5,0,Math.PI*2);ctx.fill();ctx.restore();}
- for(const v of g?.particles||[]){ctx.globalAlpha=clamp(v.life*2,0,1);ctx.fillStyle='#ffe18b';ctx.beginPath();ctx.arc(v.x-cam,v.y,3.5,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;}
+function drawItems(ctx,g,clock,cam,viewW){
+ for(const c of g?.coins||[]){if(visibleForestSpan(c.x,0,cam,viewW))coin(ctx,c,clock,cam);}
+ for(const power of g?.powerups||[]){if(power.taken||!visibleForestSpan(power.x,0,cam,viewW))continue;const x=power.x-cam,y=power.y+Math.sin(clock*3+power.x)*6;ctx.save();ctx.translate(x,y);ctx.rotate(clock*.7);ctx.shadowColor='#72f2ff';ctx.shadowBlur=20;const grad=ctx.createLinearGradient(-15,-15,15,15);grad.addColorStop(0,'#dcffff');grad.addColorStop(.5,'#66e8f6');grad.addColorStop(1,'#4489c2');polygon(ctx,[[0,-19],[15,0],[0,19],[-15,0]],grad,'#d8ffff',2);ctx.restore();}
+ for(const f of g?.flames||[]){if(f.taken||!visibleForestSpan(f.x,0,cam,viewW))continue;const x=f.x-cam,y=f.y+Math.sin(clock*3+f.x)*5;ctx.save();ctx.shadowColor='#ff8d32';ctx.shadowBlur=17;ctx.fillStyle='#ffb537';ctx.beginPath();ctx.arc(x,y,12,0,Math.PI*2);ctx.fill();ctx.fillStyle='#ef5428';ctx.beginPath();ctx.moveTo(x,y-16);ctx.bezierCurveTo(x-15,y+1,x-7,y+12,x,y+9);ctx.bezierCurveTo(x+12,y+11,x+13,y-4,x+4,y-12);ctx.bezierCurveTo(x+5,y-2,x-1,y+1,x,y-16);ctx.fill();ctx.restore();}
+ for(const s of g?.shots||[]){if(!visibleForestSpan(s.x,0,cam,viewW))continue;const x=s.x-cam,y=s.y;ctx.save();ctx.shadowColor='#ff751e';ctx.shadowBlur=17;ctx.fillStyle='#ffc33f';ctx.beginPath();ctx.ellipse(x,y,9,7,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff0a5';ctx.beginPath();ctx.arc(x+Math.sign(s.vx)*2,y-1,3,0,Math.PI*2);ctx.fill();ctx.restore();}
+ for(const s of g?.enemyShots||[]){if(!visibleForestSpan(s.x,0,cam,viewW))continue;const x=s.x-cam,y=s.y;ctx.save();ctx.shadowColor=s.kind==='dragon-fire'?'#ff542a':'#ca54f2';ctx.shadowBlur=14;ctx.fillStyle=s.kind==='dragon-fire'?'#ff9d34':'#d67afa';ctx.beginPath();ctx.arc(x,y,8,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff0b3';ctx.beginPath();ctx.arc(x-2,y-2,2.5,0,Math.PI*2);ctx.fill();ctx.restore();}
+ for(const v of g?.particles||[]){if(!visibleForestSpan(v.x,0,cam,viewW))continue;ctx.globalAlpha=clamp(v.life*2,0,1);ctx.fillStyle='#ffe18b';ctx.beginPath();ctx.arc(v.x-cam,v.y,3.5,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;}
 }
 export function renderForest2D(ctx,{g,cam,viewW,H,WORLD,FLOOR,solids,clock,sprite,smallDragonSprite,guardianDragonSprite}){
  const style=biomeFor(g?.art);
@@ -128,9 +129,9 @@ export function renderForest2D(ctx,{g,cam,viewW,H,WORLD,FLOOR,solids,clock,sprit
  for(const s of solids)drawTerrain(ctx,s,cam,viewW,FLOOR,style);
  for(const [a,b] of gaps)drawWater(ctx,a,b,cam,viewW,FLOOR,H,clock,style);
  if(g?.chase)drawDragonBridge(ctx,g.chase,cam,viewW,FLOOR);
- for(const m of g?.moving||[])drawMovingPlatform(ctx,m,cam,clock);
- for(const c of g?.crumble||[]){if(c.fallen)continue;const wobble=c.triggered?Math.sin(clock*46)*3:0;ctx.save();ctx.translate(wobble,c.triggered?Math.sin(clock*37)*2:0);const x=c.x-cam,y=c.y;ctx.shadowColor='rgba(6,16,21,.4)';ctx.shadowBlur=8;ctx.fillStyle=c.triggered?'#805440':'#6e5140';ctx.fillRect(x,y,c.w,c.h);ctx.shadowBlur=0;ctx.fillStyle=c.triggered?'#e6ad75':'#b9db7a';ctx.fillRect(x,y,c.w,5);ctx.strokeStyle='#382f35';ctx.lineWidth=2;for(let xx=x+19;xx<x+c.w-8;xx+=25){ctx.beginPath();ctx.moveTo(xx,y+5);ctx.lineTo(xx-6,y+15);ctx.stroke();}ctx.restore();}
- for(const o of g?.logs||[])drawObstacle(ctx,o,cam,clock,FLOOR);
+ for(const m of g?.moving||[]){if(visibleForestSpan(m.x,m.w,cam,viewW))drawMovingPlatform(ctx,m,cam,clock);}
+ for(const c of g?.crumble||[]){if(c.fallen||!visibleForestSpan(c.x,c.w,cam,viewW))continue;const wobble=c.triggered?Math.sin(clock*46)*3:0;ctx.save();ctx.translate(wobble,c.triggered?Math.sin(clock*37)*2:0);const x=c.x-cam,y=c.y;ctx.shadowColor='rgba(6,16,21,.4)';ctx.shadowBlur=8;ctx.fillStyle=c.triggered?'#805440':'#6e5140';ctx.fillRect(x,y,c.w,c.h);ctx.shadowBlur=0;ctx.fillStyle=c.triggered?'#e6ad75':'#b9db7a';ctx.fillRect(x,y,c.w,5);ctx.strokeStyle='#382f35';ctx.lineWidth=2;for(let xx=x+19;xx<x+c.w-8;xx+=25){ctx.beginPath();ctx.moveTo(xx,y+5);ctx.lineTo(xx-6,y+15);ctx.stroke();}ctx.restore();}
+ for(const o of g?.logs||[]){if(visibleForestSpan(o.x,o.w,cam,viewW))drawObstacle(ctx,o,cam,clock,FLOOR);}
  // Trees and gates are placed behind collectible and combat actors.
  for(const cp of g?.checkpointXs??(g?.art?[]:[2160,4700,5980,7310])){const x=cp-cam;if(x<-30||x>viewW+30)continue;ctx.fillStyle='#8c704c';ctx.fillRect(x,FLOOR-101,6,101);polygon(ctx,[[x+6,FLOOR-98],[x+52,FLOOR-85],[x+6,FLOOR-67]],style.lip[1],style.lip[0],1.5);}
  if(g?.art!=='bonus'&&!g?.bonus){
@@ -143,11 +144,11 @@ export function renderForest2D(ctx,{g,cam,viewW,H,WORLD,FLOOR,solids,clock,sprit
    ctx.restore();
   }
  }
- drawItems(ctx,g,clock,cam,FLOOR,H);
- for(const e of g?.enemies||[]){if(!e.alive)continue;drawDragon(ctx,e,smallDragonSprite,clock,cam,false);if(e.hp<e.maxHp){const x=e.x-cam,y=e.y-8;ctx.fillStyle='rgba(15,25,25,.75)';ctx.fillRect(x+15,y,e.w-30,4);ctx.fillStyle='#ffc36b';ctx.fillRect(x+15,y,(e.w-30)*e.hp/e.maxHp,4);}}
- if(g?.guardian?.alive){drawDragon(ctx,g.guardian,guardianDragonSprite,clock,cam,true);drawGuardianBar(ctx,g.guardian,clock,cam);}
- for(const s of g?.shadows||[]){if(s.hp<=0)continue;const x=s.x-cam;ctx.save();ctx.shadowColor='#c052ff';ctx.shadowBlur=17;ctx.fillStyle='#392257';ctx.beginPath();ctx.ellipse(x+22,FLOOR-28,22,28,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#ec55cb';ctx.beginPath();ctx.arc(x+14,FLOOR-38,4,0,Math.PI*2);ctx.arc(x+30,FLOOR-38,4,0,Math.PI*2);ctx.fill();ctx.restore();}
- if(g?.boss?.alive)drawBoss(ctx,g.boss,sprite,clock,cam);
+ drawItems(ctx,g,clock,cam,viewW);
+ for(const e of g?.enemies||[]){if(!e.alive||!visibleForestSpan(e.x,e.w,cam,viewW))continue;drawDragon(ctx,e,smallDragonSprite,clock,cam,false);if(e.hp<e.maxHp){const x=e.x-cam,y=e.y-8;ctx.fillStyle='rgba(15,25,25,.75)';ctx.fillRect(x+15,y,e.w-30,4);ctx.fillStyle='#ffc36b';ctx.fillRect(x+15,y,(e.w-30)*e.hp/e.maxHp,4);}}
+ if(g?.guardian?.alive&&visibleForestSpan(g.guardian.x,g.guardian.w,cam,viewW)){drawDragon(ctx,g.guardian,guardianDragonSprite,clock,cam,true);drawGuardianBar(ctx,g.guardian,clock,cam);}
+ for(const s of g?.shadows||[]){if(s.hp<=0||!visibleForestSpan(s.x,44,cam,viewW))continue;const x=s.x-cam;ctx.save();ctx.shadowColor='#c052ff';ctx.shadowBlur=17;ctx.fillStyle='#392257';ctx.beginPath();ctx.ellipse(x+22,FLOOR-28,22,28,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#ec55cb';ctx.beginPath();ctx.arc(x+14,FLOOR-38,4,0,Math.PI*2);ctx.arc(x+30,FLOOR-38,4,0,Math.PI*2);ctx.fill();ctx.restore();}
+ if(g?.boss?.alive&&visibleForestSpan(g.boss.x,g.boss.w,cam,viewW,140))drawBoss(ctx,g.boss,sprite,clock,cam);
  if(g?.chase)drawChasingDragon(ctx,g.chase,cam,viewW,H,guardianDragonSprite,g.player.x);
  if(g?.player){drawShadow(ctx,g.player,g,cam,FLOOR,solids);drawWoodyRunner(ctx,g.player,clock,cam);}
 }

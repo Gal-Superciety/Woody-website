@@ -51,3 +51,29 @@ test('collecting the final coin finishes the rush without waiting for the timer'
  assert.equal(bonusMedal(7,10),'Silver');
  assert.equal(bonusMedal(4,10),'Bronze');
 });
+
+test('Coin Rush does not award a coin reached after the timer expires mid-frame',()=>{
+ const game=bonus(1);
+ game.remaining=.001;game.elapsed=15.999;game.keys.right=true;
+ // First contact needs >3 px of movement: 1 ms is insufficient, 35 ms is enough.
+ game.coins=[{x:game.player.x+game.player.w+19,y:game.player.y+18,taken:false}];
+ let sounds=0;
+ stepCoinRush(game,.035,()=>sounds++);
+ assert.equal(game.ended,true);
+ assert.equal(game.remaining,0);
+ assert.equal(game.elapsed,16);
+ assert.equal(game.score,0);
+ assert.equal(sounds,0);
+ assert.equal(game.coins[0].taken,false);
+});
+
+test('an expired or zero-length bonus frame cannot award points',()=>{
+ const game=bonus(1);
+ game.coins=[{x:game.player.x+8,y:game.player.y+18,taken:false}];
+ stepCoinRush(game,0);
+ assert.equal(game.score,0);
+ game.remaining=0;
+ stepCoinRush(game,.016);
+ assert.equal(game.ended,true);
+ assert.equal(game.score,0);
+});

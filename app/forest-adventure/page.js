@@ -1,13 +1,17 @@
 'use client';
+import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createForestAudio } from './audio';
+import { formatElapsedTime, runDurationMs } from './runTime.mjs';
 import { CHASE_START, CHASE_LIP, CHASE_EXIT, createDragonChase, dragonChaseSurfaces, stepDragonChase } from './dragonChase.mjs';
 import { renderForest2D } from './renderer2d.mjs';
+import { forestViewport } from './renderBudget.mjs';
 import { FOREST_CHAPTER_COUNT, FOREST_SHADOW_BOSS_CHAPTER } from '../lib/forestCampaignLimits.mjs';
 import { CAMPAIGN as LEVELS, FOREST_FLOOR as FLOOR, LEGACY_WATER, NEW_MAPS, bonusMedal, coinRushConfig, stepCoinRush } from './campaign.mjs';
 import { createDragonGuardian, createSmallDragon, dragonVolley, hitDragon } from './dragons.mjs';
 import Leaderboard from './Leaderboard';
 import ForestPlayerGate from './ForestPlayerGate';
+import SkybridgeChapter from './SkybridgeChapter';
 import './forest-arcade.css';
 import {
  EMPTY_FOREST_PROGRESS, cacheForestDeviceProgress, enqueueForestRun, flushForestRuns,
@@ -130,6 +134,8 @@ export default function ForestAdventure(){
  };
  const [soundOn,setSoundOn]=useState(true);
  const [profileReady,setProfileReady]=useState(false);
+ const [demo,setDemo]=useState(false);
+ const canPlay=demo||profileReady;
  const [playerName,setPlayerName]=useState('');
  const [playerWallet,setPlayerWallet]=useState('');
  const [syncStatus,setSyncStatus]=useState('loading');
@@ -237,11 +243,12 @@ export default function ForestAdventure(){
    const timer=setInterval(heartbeat,45_000);
    return()=>clearInterval(timer);
  },[profileReady,playerWallet,mode]);
- const start=useCallback((level=selectedLevel)=>{
+ const start=useCallback((requestedLevel=selectedLevel)=>{
+   const level=demo?1:requestedLevel;
    setSelectedLevel(level);audio.current?.setBoss(false);audio.current?.setChase(false);audio.current?.start(level);game.current=createGame(level);
    setHud(initialHud(LEVELS[level-1].seconds));setMode('playing');
    canvas.current?.focus({preventScroll:true});
- },[selectedLevel]);
+ },[selectedLevel,demo]);
  const startBonus=()=>{
    const level=game.current?.level||selectedLevel;
    audio.current?.setBoss(false);audio.current?.setChase(false);audio.current?.start(level);
@@ -266,6 +273,14 @@ export default function ForestAdventure(){
    }
    game.current=null;audio.current?.stop();setMode('ready');
    chapterHeading.current?.focus();
+ };
+ const leaveDemo=async()=>{
+   if(document.fullscreenElement===arcade.current){
+     try{await document.exitFullscreen();}
+     catch{setScreenHint('Exit full screen to leave the demo.');return;}
+   }
+   game.current=null;audio.current?.stop();
+   setScreenHint('');setSelectedLevel(1);setHud(initialHud());setMode('ready');setDemo(false);
  };
  const togglePause=()=>game.current?.paused?resume():pause();
  useEffect(()=>{
@@ -297,17 +312,20 @@ export default function ForestAdventure(){
   };
  },[pause,resume]);
  useEffect(()=>{
-  if(!profileReady)return;
-  const ctx=canvas.current?.getContext('2d');if(!ctx)return;
-  let alive=true,previous=0,uiClock=0;
+  if(!canPlay)return;
+  const surface=canvas.current,ctx=surface?.getContext('2d');if(!ctx)return;
+  const stage=surface.parentElement;
+  let alive=true,previous=0,uiClock=0,lastPaint=null;
+  let viewport=forestViewport(stage?.clientWidth,stage?.clientHeight,H,W);
+  const measure=()=>{viewport=forestViewport(stage?.clientWidth,stage?.clientHeight,H,W);};
+  const observer=stage&&typeof ResizeObserver!=='undefined'?new ResizeObserver(measure):null;
+  if(observer)observer.observe(stage);else window.addEventListener('resize',measure);
   const draw=(now)=>{
    if(!alive)return;
-   // Expand the actual world viewport instead of stretching a 16:9 picture.
-   // Keep the original 540-unit vertical scale so WOODY stays proportional.
-   const stage=canvas.current?.parentElement;
-   const ratio=stage?.clientHeight?stage.clientWidth/stage.clientHeight:W/H;
-   const viewW=Math.max(W,Math.min(2400,Math.round(H*ratio)));
-   if(canvas.current&&canvas.current.width!==viewW)canvas.current.width=viewW;
+   // Resizes affect the viewport and raster, not world physics or jump timing.
+   const {logicalWidth:viewW,backingWidth,backingHeight}=viewport;
+   const resized=surface.width!==backingWidth||surface.height!==backingHeight;
+   if(resized){surface.width=backingWidth;surface.height=backingHeight;}
    const dt=Math.min((now-previous)/1000||0,.035);previous=now;
    const g=game.current;
    if(g?.bonus&&!g.ended&&!g.paused){
@@ -546,31 +564,40 @@ export default function ForestAdventure(){
     g.particles=g.particles.filter(v=>v.life>0);
     for(const v of g.particles){v.x+=v.vx*dt;v.y+=v.vy*dt;v.vy+=250*dt;v.life-=dt;}
     uiClock+=dt;
-    if(g.ended){
+    if(g.ended&&playerWallet){
       applyProgress(playerWallet,{
         best_score:g.score,
         unlocked_level:g.won?Math.min(FOREST_CHAPTER_COUNT,g.level+1):1,
         best_times:g.won?{[g.level]:Math.max(1,Math.ceil(g.elapsed))}:{},
         boss_wins:progressRef.current.boss_wins+Number(g.won&&g.level===FOREST_SHADOW_BOSS_CHAPTER),
       });
-      if(playerWallet&&!g.reported){
+      if(!g.reported){
         g.reported=true;
         void saveResult({
           wallet:playerWallet,id:crypto.randomUUID(),level:g.level,score:Math.round(g.score),
-          durationMs:Math.min(7200000,Math.max(1000,Math.round(g.elapsed*1000))),
+          durationMs:runDurationMs(g.elapsed),
           completed:Boolean(g.won),
         });
       }
     }
     if(g.ended||uiClock>.12){setHud({score:g.score,lives:g.lives,progress:g.won?100:Math.max(0,Math.min(100,Math.floor((p.x-g.config.start)/(g.config.end-g.config.start)*100))),boost:p.doubleJump,ammo:p.flame,remaining:Math.ceil(g.remaining),notice:g.elapsed<g.noticeUntil?g.notice:''});uiClock=0;}
    }
-   const cam=g?.camera||0,clock=g?.elapsed??now/1000;
-   renderForest2D(ctx,{g,cam,viewW,H,WORLD:g?.world||WORLD,FLOOR,solids:g?.solids||solids,clock,sprite:sprite.current,smallDragonSprite:smallDragonSprite.current,guardianDragonSprite:guardianDragonSprite.current});
+   const active=Boolean(g&&!g.ended&&!g.paused);
+   const elapsed=g?.elapsed??0;
+   const playerImage=sprite.current,smallDragon=smallDragonSprite.current,guardianDragon=guardianDragonSprite.current;
+   if(active||resized||!lastPaint||lastPaint.g!==g||lastPaint.elapsed!==elapsed||lastPaint.viewW!==viewW||
+       lastPaint.playerImage!==playerImage||lastPaint.smallDragon!==smallDragon||lastPaint.guardianDragon!==guardianDragon){
+     ctx.setTransform(backingWidth/viewW,0,0,backingHeight/H,0,0);
+     renderForest2D(ctx,{g,cam:g?.camera||0,viewW,H,WORLD:g?.world||WORLD,FLOOR,solids:g?.solids||solids,
+       clock:elapsed,sprite:playerImage,smallDragonSprite:smallDragon,guardianDragonSprite:guardianDragon});
+     if(!active)lastPaint={g,elapsed,viewW,playerImage,smallDragon,guardianDragon};
+     else lastPaint=null;
+   }
    raf.current=requestAnimationFrame(draw);
   };
   raf.current=requestAnimationFrame(draw);
-  return()=>{alive=false;cancelAnimationFrame(raf.current);};
- },[profileReady,playerWallet,saveResult,applyProgress]);
+  return()=>{alive=false;cancelAnimationFrame(raf.current);observer?.disconnect();window.removeEventListener('resize',measure);};
+ },[canPlay,playerWallet,saveResult,applyProgress]);
  const press=(key,down)=>{const g=game.current;if(g&&!g.paused&&!g.ended)g.keys[key]=down;};
  const control=(key,label)=>(
    <button type="button" aria-label={label} disabled={mode!=='playing'||(key==='shoot'&&game.current?.bonus)}
@@ -580,8 +607,8 @@ export default function ForestAdventure(){
      onKeyUp={e=>{if(e.code==='Space'||e.code==='Enter')press(key,false);}} onBlur={()=>press(key,false)}
      className={'forest-control forest-control--'+key}><Icon name={key==='shoot'?'fire':key}/><span>{label}</span></button>
  );
- if(!profileReady)return <div className="mx-auto max-w-6xl px-2 py-3 md:px-8 md:py-8">
-   <ForestPlayerGate onReady={profile=>{
+ if(!canPlay)return <div className="mx-auto max-w-6xl px-2 py-3 md:px-8 md:py-8">
+   <ForestPlayerGate onTryDemo={()=>setDemo(true)} onReady={profile=>{
      if(!profile?.wallet)return;
      const wallet=profile.wallet;
      walletRef.current=wallet;
@@ -601,18 +628,18 @@ export default function ForestAdventure(){
  const bonusTotal=game.current?.bonus?game.current.coins.length:0;
  const danger=mode==='playing'&&hud.remaining<=(bonus?5:20);
  const done=chapter===FOREST_CHAPTER_COUNT;
- const overlayLabel=mode==='paused'?'RUN ON HOLD':bonusDone?(done?'CAMPAIGN COMPLETE':'BONUS RESULTS'):mode==='won'?'CHAPTER COMPLETE':mode==='over'?'RUN REPORT':current.difficulty+' · '+clockText(current.seconds)+' LIMIT';
+ const overlayLabel=mode==='paused'?'RUN ON HOLD':bonusDone?(demo?'DEMO COMPLETE':done?'CAMPAIGN COMPLETE':'BONUS RESULTS'):mode==='won'?'CHAPTER COMPLETE':mode==='over'?'RUN REPORT':current.difficulty+' · '+clockText(current.seconds)+' LIMIT';
  const overlayTitle=mode==='paused'?'Take a breather.':bonusDone?(done?'Stormcrown conquered.':bonusMedal(hud.score,bonusTotal)+' coin rush.'):mode==='won'?'Portal reached.':mode==='over'?'Run complete.':current.name;
- const overlayAction=mode==='paused'?resume:mode==='won'?startBonus:bonusDone?(done?goToChapters:()=>start(chapter+1)):()=>start(chapter);
- const overlayButton=mode==='paused'?'Resume run':mode==='won'?'Start coin rush':bonusDone?(done?'Back to base camp':'Continue to chapter '+(chapter+1)):mode==='over'?'Play again':'Start adventure';
+ const overlayAction=mode==='paused'?resume:mode==='won'?startBonus:bonusDone?(demo?()=>start(1):done?goToChapters:()=>start(chapter+1)):()=>start(chapter);
+ const overlayButton=mode==='paused'?'Resume run':mode==='won'?'Start coin rush':bonusDone?(demo?'Replay demo':done?'Back to base camp':'Continue to chapter '+(chapter+1)):mode==='over'?'Play again':demo?'Start demo':'Start adventure';
  return <main className="forest-page">
    <header className="forest-titlebar">
      <div><p className="forest-kicker">WOODY ARCADE <span>/</span> PLATFORMER</p><h1>Forest Adventure</h1></div>
-     <div className="forest-profile"><span className="forest-profileDot" aria-hidden="true"/><div><span>PLAYER</span><strong>{playerName}</strong></div><a href="#leaderboard">Rankings <span aria-hidden="true">↗</span></a></div>
+     <div className="forest-profile"><span className="forest-profileDot" aria-hidden="true"/><div><span>PLAYER</span><strong>{demo?'Guest demo':playerName}</strong></div>{demo?<button type="button" className="forest-subtle" onClick={leaveDemo}>Exit demo</button>:<a href="#leaderboard">Rankings <span aria-hidden="true">↗</span></a>}</div>
    </header>
    <section ref={arcade} aria-label="Forest Adventure game" className="forest-arcade" data-active={mode!=='ready'} data-tone={bonus?'gold':current.tone}>
     <div className="forest-toolbar">
-      <div className="forest-chapter"><span className="forest-chapterNumber">{String(chapter).padStart(2,'0')}</span><div><span>{bonus?'BONUS ROUND':'CHAPTER '+chapter+' / '+FOREST_CHAPTER_COUNT}</span><strong>{bonus?'Coin Rush':current.name}</strong></div></div>
+      <div className="forest-chapter"><span className="forest-chapterNumber">{String(chapter).padStart(2,'0')}</span><div><span>{bonus?'BONUS ROUND':demo?'DEMO · CHAPTER 1':'CHAPTER '+chapter+' / '+FOREST_CHAPTER_COUNT}</span><strong>{bonus?'Coin Rush':current.name}</strong></div></div>
       <div className="forest-metrics">
         <div><Icon name="star"/><span>{bonus?'COINS':'SCORE'}</span><strong>{bonus?hud.score+'/'+bonusTotal:hud.score.toLocaleString()}</strong></div>
         <div><Icon name={bonus?'jump':'heart'}/><span>{bonus?'ROUND':'LIVES'}</span><strong>{bonus?chapter:hud.lives}</strong></div>
@@ -631,7 +658,7 @@ export default function ForestAdventure(){
         <div className="forest-overlay-card">
           <p className="forest-kicker">{overlayLabel}</p>
           <h2>{overlayTitle}</h2>
-          {runEnded&&<p className="forest-recap">{game.current?.score.toLocaleString()} points <span>·</span> {clockText(Math.ceil(game.current?.elapsed||0))} elapsed</p>}
+          {runEnded&&<p className="forest-recap">{game.current?.score.toLocaleString()} points <span>·</span> {formatElapsedTime(game.current?.elapsed||0)} elapsed</p>}
           {mode==='won'&&<p className="forest-recap">Collect as many coins as you can before the bonus timer runs out.</p>}
           {bonusDone&&<p className="forest-recap">{hud.score} / {bonusTotal} coins · {bonusMedal(hud.score,bonusTotal)}</p>}
           {mode==='paused'&&<p className="forest-recap">Your timer is paused.</p>}
@@ -639,7 +666,8 @@ export default function ForestAdventure(){
             <button type="button" className="forest-primary" onClick={overlayAction}>
               <Icon name="play"/>{overlayButton}
             </button>
-            {(mode==='over'||(bonusDone&&!done))&&<button type="button" className="forest-subtle" onClick={goToChapters}>Chapter select</button>}
+            {demo&&mode!=='ready'&&<button type="button" className="forest-subtle" onClick={leaveDemo}>Leave demo</button>}
+            {!demo&&(mode==='over'||(bonusDone&&!done))&&<button type="button" className="forest-subtle" onClick={goToChapters}>Chapter select</button>}
           </div>
         </div>
       </div>}
@@ -653,9 +681,18 @@ export default function ForestAdventure(){
     </div>
     {screenHint&&<p className="forest-screen-hint" role="status">{screenHint}</p>}
    </section>
-   <section className="forest-basecamp" aria-label="Chapters and records">
+   {demo&&<section className="forest-basecamp space-y-3" aria-label="About the demo">
+     <h2 className="text-xl font-black">A taste of the full adventure</h2>
+     <p className="text-sm text-slate-300">Demo runs don’t save progress or count toward rankings. Connect your wallet to play the full five-chapter campaign and keep your records.</p>
+     <Link href="/profile?returnTo=%2Fforest-adventure" className="inline-flex min-h-11 items-center rounded-xl bg-emerald-400 px-4 font-black text-slate-950 hover:bg-emerald-300">Connect for the full adventure ↗</Link>
+     <SkybridgeChapter standalone />
+   </section>}
+   {!demo&&<section id="forest-chapters" className="forest-basecamp" aria-label="Chapters and records">
      <div className="forest-section-heading"><div><p className="forest-kicker">BASE CAMP</p><h2 ref={chapterHeading} tabIndex={-1}>Choose your trail</h2></div><div className="forest-best"><Icon name="star"/><span>PERSONAL BEST<strong>{best.toLocaleString()}</strong></span></div></div>
-     <div className="forest-chapter-grid">{LEVELS.map((level,i)=>{
+     <p className="forest-progression">Warm up in Skybridge, then tackle five chapters from easy woodland jumps to the Crown Guardian.</p>
+     <div className="forest-chapter-grid">
+     <SkybridgeChapter busy={mode==='playing'||mode==='paused'||mode==='won'} />
+     {LEVELS.map((level,i)=>{
        const number=i+1,locked=number>unlocked,active=number===chapter;
        return <button key={level.name} className="forest-chapter-card" type="button" data-tone={level.tone} aria-pressed={active} disabled={locked||mode==='playing'||mode==='paused'||mode==='won'}
          onClick={()=>{game.current=null;setSelectedLevel(number);setHud(initialHud(level.seconds));setMode('ready');}}>
@@ -665,8 +702,8 @@ export default function ForestAdventure(){
      })}</div>
      <div className="forest-bottom"><p role="status" className="forest-sync" data-sync={syncStatus}><span aria-hidden="true"/>{syncStatus==='saving'?'Saving your run…':syncStatus==='saved'?'Run saved to your profile':syncStatus==='pending'?'Cloud sync unavailable. Finished runs are queued on this device.':syncStatus==='loading'?'Syncing your player profile…':'Progress sync enabled'}</p>{records.bossWins>0&&<span className="forest-trophy">🏆 Forest Conqueror · {records.bossWins} victories</span>}</div>
      <details className="forest-guide"><summary>How to play</summary><div><p><strong>Keyboard:</strong> A / D or ← / → to move; Space / ↑ / W to jump; F to fire; P to pause. <strong>Touch:</strong> hold the on-screen controls.</p><p>Collect coins for points and reach the portal before time runs out. Blue crystals give three double jumps; amber orbs give five fireballs. Jump over logs and stumps and move quickly off cracked platforms.</p><p>A chapter timeout costs one life. After each chapter, collect coins against a shorter timer to earn a bonus medal. Bonus coins are not added to public scores.</p><p><strong>Chapter 2:</strong> when the dragon appears, keep moving and jump the two gaps in the rope bridge. If you fall, you can retry from the bridge checkpoint.</p></div></details>
-   </section>
-   {hasLegacy&&<section aria-label="Older device progress" className="mt-4 rounded-xl border border-amber-300/20 bg-amber-950/25 p-4 text-sm text-amber-100">
+   </section>}
+   {!demo&&hasLegacy&&<section aria-label="Older device progress" className="mt-4 rounded-xl border border-amber-300/20 bg-amber-950/25 p-4 text-sm text-amber-100">
      <p>Found older records on this browser that are not linked to a wallet. Import them only if they belong to this player. This does not add past runs to the public rankings.</p>
      <button type="button" disabled={legacyStatus==='loading'} onClick={importLegacy} className="mt-2 rounded-lg border border-amber-100/20 px-3 py-2 font-bold hover:bg-amber-100/10">
        {legacyStatus==='loading'?'Importing…':legacyStatus==='failed'?'Retry import':'Import older records to this profile'}
@@ -674,6 +711,6 @@ export default function ForestAdventure(){
      {legacyStatus==='failed'&&<p role="status" className="mt-2">Import could not be confirmed. Retry with this same profile.</p>}
    </section>}
    <Leaderboard />
-   <p className="forest-footer">WOODY Forest Adventure · Five chapters and five coin rushes.</p>
+   <p className="forest-footer">WOODY Forest Adventure · Skybridge prologue · Five campaign chapters · Five Coin Rush rounds.</p>
  </main>;
 }

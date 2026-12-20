@@ -24,7 +24,7 @@ export default function Leaderboard() {
         if (!response.ok && !result.status) throw new Error('leaderboard_unavailable');
         return result;
       })
-      .then(setData)
+      .then(result => { if (!controller.signal.aborted) setData(result); })
       .catch(error => {
         if (error.name !== 'AbortError') setData({ status: 'unavailable', rows: [], season: null });
       })
@@ -129,8 +129,13 @@ export default function Leaderboard() {
         {data?.status === 'ok' && !rows.length && (
           <div className="mt-6 overflow-hidden rounded-2xl border border-dashed border-emerald-300/25 bg-[radial-gradient(ellipse_at_top,rgba(16,185,129,.10),transparent_65%),rgba(2,6,23,.42)] px-5 py-10 text-center sm:px-8 sm:py-14">
             <span className="mx-auto grid h-16 w-16 place-items-center rounded-2xl border border-amber-200/20 bg-amber-300/10 text-3xl text-amber-200" aria-hidden="true">🏆</span>
-            <h3 className="mt-5 text-lg font-black text-white sm:text-xl">Waiting for the first saved game</h3>
+            <h3 className="mt-5 text-lg font-black text-white sm:text-xl">{period === 'weekly' ? 'No saved games this week' : 'No saved games yet'}</h3>
             <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-slate-300">Finish a game to appear here. Game records sync with your connected profile; community scores are not verified for competitions.</p>
+            {period === 'weekly' && (
+              <button type="button" onClick={() => setPeriod('all')} className="mx-auto mt-4 flex min-h-11 items-center rounded-lg border border-emerald-300/30 px-4 text-sm font-bold text-emerald-200 hover:bg-emerald-300/10">
+                View all-time scores
+              </button>
+            )}
             <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-slate-700 bg-slate-950/70 px-3 py-2 text-[10px] font-bold uppercase tracking-[.18em] text-slate-300">
               <span className="h-1.5 w-1.5 rounded-full bg-amber-300" /> Casual scores · no prize eligibility
             </div>
