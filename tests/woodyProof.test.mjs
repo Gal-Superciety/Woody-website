@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildProof, DEAD, liquidityEvents, localMintAddresses, POOLS, quantity, tokenId, WOODY } from '../app/lib/woodyProof.mjs';
+import { buildProof, largestIndexedBalances, DEAD, liquidityEvents, localMintAddresses, POOLS, quantity, tokenId, WOODY } from '../app/lib/woodyProof.mjs';
 
 test('normalizes full ESDT IDs and rejects URLs, tickers and arrays', () => {
   assert.equal(tokenId(' woody-5F9D9C '), WOODY);
@@ -40,7 +40,8 @@ test('end-to-end fixture separates identity, unverified states and market proven
   const id = 'MEX-455c57', calls = [];
   const result = await buildProof(id, async value => {
     const url = new URL(value); calls.push(url.hostname);
-    if (url.pathname === '/tokens/' + id) return Response.json({identifier:id,type:'FungibleESDT',name:'MEX',canFreeze:false,burnt:'0',decimals:18});
+    if (url.pathname === '/tokens/' + id) return Response.json({identifier:id,type:'FungibleESDT',name:'MEX',supply:'1234.125',canFreeze:false,burnt:'0',decimals:18});
+    if (url.pathname.endsWith('/accounts')) return Response.json([{address:DEAD,balance:'1000000000000000000'}]);
     if (url.pathname.endsWith('/roles')) return new Response(null,{status:503});
     if (url.hostname === 'gateway.multiversx.com') return Response.json({code:'successful',data:{tokenData:{tokenIdentifier:id,balance:'0'}}});
     if (url.hostname === 'api.dexscreener.com') return Response.json([
@@ -56,7 +57,9 @@ test('end-to-end fixture separates identity, unverified states and market proven
   assert.equal(result.report.dead,'0');
   assert.equal(result.report.market.length,1);
   assert.equal(result.report.pools,null);
-  assert.equal(calls.length,4);
+  assert.equal(result.report.supply,'1234.125');
+  assert.deepEqual(result.report.largestBalances,[{address:DEAD,balance:'1',kind:'dead address'}]);
+  assert.equal(calls.length,5);
 });
 
 test('identity mismatch, upstream failure and not found are not valid reports', async () => {
@@ -64,4 +67,16 @@ test('identity mismatch, upstream failure and not found are not valid reports', 
   assert.deepEqual(await buildProof(WOODY,async()=>new Response(null,{status:404})),{status:404});
   assert.deepEqual(await buildProof(WOODY,async()=>Response.json({identifier:'MEX-455c57'})),{status:503});
   assert.deepEqual(await buildProof(WOODY,async()=>Response.json({identifier:WOODY,type:'NonFungibleESDT'})),{status:422});
+});
+
+test('holder balances keep exact precision, distinguish contracts, and reject partial malformed lists', () => {
+  const valid = [{address:DEAD,balance:'63008357841407407680465114'}, {address:POOLS[0].address,balance:'1'}];
+  const result = largestIndexedBalances(valid,18);
+  assert.equal(result[0].balance,'63008357.841407407680465114');
+  assert.equal(result[1].kind,'contract address');
+  assert.equal(largestIndexedBalances([...valid].reverse(),18),null);
+  assert.equal(largestIndexedBalances([valid[0],valid[0]],18),null);
+  assert.equal(largestIndexedBalances([{...valid[0],balance:123}],18),null);
+  assert.equal(largestIndexedBalances(null,18),null);
+  assert.deepEqual(largestIndexedBalances([],18),[]);
 });

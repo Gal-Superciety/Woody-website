@@ -4,6 +4,8 @@ import styles from './proof.module.css';
 const usd=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
 const label={
   checked:'Catalog checked',partial:'Catalog may be incomplete',unavailable:'Source unavailable',
+  'withdraw-only':'Withdrawals only · not swap liquidity',
+  'withdraw-only unavailable':'Withdrawals only · catalog unavailable',
   'not integrated':'Not checked directly',router:'Routing source, not a separate pool',
 };
 export default function ProofCoverage({id}){
@@ -28,12 +30,13 @@ export default function ProofCoverage({id}){
       <h3>{v.venue}</h3>
       <p className={styles.kicker}>{label[v.status]??'Unknown'}</p>
       {v.rows.length>0&&<ul className={styles.list}>{v.rows.map(p=><li key={p.pool}>
-        <div><strong>{p.first.split('-')[0]} / {p.second.split('-')[0]}</strong><small>{p.state} · {p.pool.startsWith('#')?'Pair '+p.pool:'pool you can inspect'}</small>
+        <div><strong>{(p.tokens??[p.first,p.second]).map(t=>t.split('-')[0]).join(' / ')}</strong><small>{p.state} · {p.pool.startsWith('#')?'Pair '+p.pool:'pool you can inspect'}</small>
+          {p.catalogReserves?.every(v=>v!==null)&&<small>Catalog reserves (not live-verified): {p.catalogReserves.join(' / ')}</small>}
           {p.firstReserve!==null&&p.secondReserve!==null&&<small>Reserves: {p.firstReserve} / {p.secondReserve}</small>}</div>
         <div>{p.usd!==null&&<small>{usd.format(p.usd)} estimate</small>}{!p.pool.startsWith('#')&&<a className={styles.evidence} href={'https://explorer.multiversx.com/accounts/'+p.pool}>Pool ↗</a>}</div>
       </li>)}</ul>}
       {v.matchCount>v.rows.length&&<p className={styles.help}>Showing {v.rows.length} of {v.matchCount} matching catalog pools.</p>}
-      {!v.rows.length&&v.status==='checked'&&<p className={styles.help}>No matching pool in this catalog.</p>}
+      {!v.rows.length&&(v.status==='checked'||v.status==='withdraw-only')&&<p className={styles.help}>No matching pool in this catalog.</p>}
       {v.source&&<p className={styles.help}><a className={styles.evidence} href={v.source}>Source ↗</a></p>}
     </article>)}</div>}
     {data&&<p className={styles.help}>Catalogs checked at <time dateTime={data.checkedAt}>{data.checkedAt.slice(0,16).replace('T',' ')} UTC</time>. Sources may lag the chain.</p>}

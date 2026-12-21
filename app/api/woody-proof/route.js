@@ -13,7 +13,7 @@ export async function GET(request) {
     return NextResponse.json({ error }, { status: result.status, headers: { 'Cache-Control': 'no-store' } });
   }
   const r = result.report;
-  const complete = r.localMint !== null && r.dead !== null && r.market !== null &&
+  const complete = r.localMint !== null && r.dead !== null && r.market !== null && r.largestBalances !== null &&
     (!r.pools || (r.pools.every(p => p.matched && p.dead !== null && p.burned !== null) && r.historyCoverage === 6));
   return NextResponse.json(r, { headers: {
     'Cache-Control': complete ? 'public, max-age=30, s-maxage=60' : 'no-store',

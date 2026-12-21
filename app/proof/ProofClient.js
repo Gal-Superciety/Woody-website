@@ -25,7 +25,7 @@ const errors = {
 };
 const Flag = ({value}) => <strong className={value === true ? styles.attention : styles.neutral}>{value === null ? 'Unknown' : value ? 'Yes' : 'No'}</strong>;
 const amount = (value) => {
-  if (value === null) return 'Unknown';
+  if (value == null) return 'Unknown';
   const [whole, fraction] = value.split('.');
   return whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (fraction ? '.' + fraction : '');
 };
@@ -157,7 +157,7 @@ export default function ProofClient({initialToken,initialInput}) {
         <div className={styles.overviewStats}>
           <div><span>Reference price</span><strong>{report.priceUsd == null ? 'Unavailable' : smallUsd.format(report.priceUsd)}</strong></div>
           <div><span>Indexed holders</span><strong>{report.holderCount == null ? 'Unavailable' : report.holderCount.toLocaleString('en-US')}</strong></div>
-          <div><span>Largest indexed pool</span><strong>{overview.top ? usd.format(overview.top.usd) : 'Unavailable'}</strong></div>
+          <div><span>Largest indexed pool (excludes JEX)</span><strong>{overview.top ? usd.format(overview.top.usd) : 'Unavailable'}</strong></div>
         </div>
         {overview.signals.length > 0 && <ul className={styles.signals}>{overview.signals.map(signal=><li key={signal}>{signal}</li>)}</ul>}
         {overview.controlsIncomplete && <p className={styles.help}>Some permission or mint-role checks did not return verifiable data.</p>}
@@ -181,6 +181,7 @@ export default function ProofClient({initialToken,initialInput}) {
         <section className={styles.panel}>
           <p className={styles.kicker}>03 / SUPPLY EVIDENCE</p><h2>Native burns vs. dead address</h2>
           <dl className={styles.rows}>
+            <div><dt>Reported supply</dt><dd>{amount(report.supply)}</dd></div>
             <div><dt>Protocol-recorded burn total</dt><dd>{amount(report.burned)}</dd></div>
             <div><dt>Balance at the MultiversX dead address</dt><dd>{amount(report.dead)}</dd></div>
           </dl>
@@ -188,6 +189,16 @@ export default function ProofClient({initialToken,initialInput}) {
           <p className={styles.help}>A transfer to a dead address does not lower protocol-reported supply. These values refer to the token itself, not the pool’s LP tokens.</p>
         </section>
       </div>
+      <section className={styles.panel} aria-label="Holder distribution">
+        <p className={styles.kicker}>HOLDER DISTRIBUTION</p><h2>Largest indexed balances</h2>
+        <p className={styles.help}>Up to ten public addresses, including pool contracts and the dead address. An address is not proof of an individual owner or control over the tokens.</p>
+        {report.largestBalances == null ? <p>Holder balances unavailable.</p> : report.largestBalances.length === 0 ? <p>No accounts returned by the source.</p> :
+          <ul className={styles.list}>{report.largestBalances.map(row=><li key={row.address}>
+            <div><strong>{amount(row.balance)}</strong><small>{row.kind}</small></div>
+            <Evidence href={account(row.address)}>{row.address.slice(0,9)}…{row.address.slice(-6)}</Evidence>
+          </li>)}</ul>}
+        <Evidence href={api + '/tokens/' + report.id + '/accounts?size=10'}>Indexed account balances</Evidence>
+      </section>
       {report.pools && <section className={styles.panel}>
         <p className={styles.kicker}>04 / WOODY POOL EVIDENCE</p><h2>Liquidity ownership, pool by pool</h2>
         <p className={styles.help}>LP tokens represent a position in a pool. This list covers six tracked pools. It does not interpret locker contracts or prove that remaining LP cannot be moved.</p>
@@ -201,9 +212,9 @@ export default function ProofClient({initialToken,initialInput}) {
       </section>}
       <ProofCoverage key={report.id} id={report.id} />
       <section id="proof-markets" className={styles.panel}>
-        <p className={styles.kicker}>MARKET DIRECTORY / DEX SCREENER</p><h2>Where it trades</h2>
+        <p className={styles.kicker}>MARKET DIRECTORY / DEX SCREENER</p><h2>Indexed pool listings</h2>
         {report.market === null ? <p className={styles.help}>Market source unavailable.</p> : report.market.length === 0 ? <p className={styles.help}>No pairs returned by this source. Other pools may exist.</p> : <>
-          <p className={styles.help}>Indicative USD liquidity for up to 20 indexed pairs. A listing is not proof of locked liquidity.</p>
+          <p className={styles.help}>Indicative USD liquidity for up to 20 indexed pairs. Listings may include inactive or withdrawal-only pools. A listing is not proof of locked liquidity.</p>
           <ul className={styles.list}>{report.market.map(p=><li key={p.dex+':'+p.pair}><div><strong>{p.base.split('-')[0]} / {p.quote.split('-')[0]}</strong><small>{p.dex}</small></div><div>{p.usd === null ? 'Unknown' : usd.format(p.usd)} <Evidence href={'https://dexscreener.com/multiversx/' + p.pair}>Market pair</Evidence></div></li>)}</ul>
         </>}
       </section>

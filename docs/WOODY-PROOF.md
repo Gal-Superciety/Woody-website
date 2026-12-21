@@ -1,6 +1,6 @@
 # WOODY Proof
 
-Public, read-only `/proof` and `/proof?token=WOODY-5f9d9c`. Paste a full fungible ESDT ID. The website does not request wallet access, perform transactions, or depend on the Monitor worker.
+Public, read-only `/proof` and `/proof?token=WOODY-5f9d9c`. Search by name or enter a full fungible ESDT ID. The website does not request wallet access, perform transactions, or depend on the Monitor worker.
 
 - MultiversX API provides token properties, roles and protocol burn counters. The MultiversX Gateway supplies the balance at the documented dead address. An unknown response is not a zero; burns and dead-address balances are not added together.
 - DEX Screener supplies up to 20 indexed market pairs, not complete liquidity or lock coverage. URLs are built from validated IDs, not third-party URLs.
@@ -13,7 +13,7 @@ Public, read-only `/proof` and `/proof?token=WOODY-5f9d9c`. Paste a full fungibl
 On `/proof`, search a name or ticker, then select the exact ESDT ID. The
 MultiversX token directory results are limited to 12, with exact matches
 first. An exact ID bypasses the list. The quick read shows indexed price and
-holders, the largest indexed pair with an estimate, and risk observations
+holders, reported supply and the ten largest indexed account balances (including contracts and the dead address), the largest indexed pair with an estimate, and risk observations
 from verified token permissions and active mint roles. Missing data is
 shown explicitly, never treated as proof of safety.
 
@@ -23,6 +23,6 @@ The quick quote-market table remains indexed. The separate direct-source
 panel checks OneDex's pair catalog and the xExchange catalog and total count.
 It does not add their figures to the indexed numbers, and visible examples
 are capped at 30 per venue with the exact catalog match count disclosed.
-JEXchange, AshSwap and other DEXs are not yet checked directly. XOXNO
+JEXchange shows native catalog listings separately as withdrawal-only; its reserves are indexed and are not included in swap liquidity. AshSwap queries its V1/V2 official catalog directly for matching pool IDs and status; estimates and reserves are not shown until units are verified. Other venues are not yet checked directly. XOXNO
 routing is not treated as an extra source of pool reserves. A missing
 endpoint or incomplete xExchange response never implies zero liquidity.

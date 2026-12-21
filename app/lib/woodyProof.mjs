@@ -28,6 +28,23 @@ export function quantity(value, precision) {
   const padded = normalized.padStart(precision + 1, '0');
   return padded.slice(0, -precision) + ('.' + padded.slice(-precision)).replace(/0+$/, '').replace(/\.$/, '');
 }
+const displaySupply = value => typeof value === 'string' && /^\d{1,100}(\.\d{1,30})?$/.test(value) ? value : null;
+export function largestIndexedBalances(rows, precision) {
+  if (!Array.isArray(rows) || rows.length > 10 || decimals(precision) == null) return null;
+  const seen = new Set();
+  let prev = null;
+  const balances = [];
+  for (const row of rows) {
+    if (!ADDRESS.test(row?.address ?? '') || seen.has(row.address) || raw(row.balance) == null) return null;
+    const value = BigInt(row.balance);
+    if (prev !== null && prev < value) return null;
+    prev = value;
+    seen.add(row.address);
+    balances.push({address:row.address,balance:quantity(row.balance,precision),
+      kind:row.address===DEAD?'dead address':row.address.startsWith('erd1qqqqqqqqqqqqq')?'contract address':'address'});
+  }
+  return balances;
+}
 function apiBalance(value, id) {
   const t = value?.data?.tokenData;
   return value?.code === 'successful' && t?.tokenIdentifier === id ? raw(t.balance) : null;
@@ -107,10 +124,11 @@ export async function buildProof(id, fetcher = fetch) {
     return { results: batches.flatMap(batch => liquidityEvents(batch.data, pool) ?? []),
       coverage: batches.filter(batch => Array.isArray(batch.data)).length };
   };
-  const [roles, holding, market, pools, history] = await Promise.all([
+  const [roles, holding, market, pools, history, accounts] = await Promise.all([
     lookup('/tokens/' + id + '/roles'), balance(id), request(fetcher, DEX + '/token-pairs/v1/multiversx/' + id),
     id === WOODY ? Promise.all(POOLS.map(readPool)) : null,
     id === WOODY ? Promise.all(POOLS.filter(pool => pool.dex === 'xExchange').map(readEvents)) : null,
+    lookup('/tokens/' + id + '/accounts?size=10'),
   ]);
   const events = history ? [...new Map(history.flatMap(group => group.results).map(event => [event.hash, event])).values()]
     .sort((a,b) => b.timestamp - a.timestamp).slice(0,10) : null;
@@ -121,6 +139,8 @@ export async function buildProof(id, fetcher = fetch) {
     holderCount: Number.isSafeInteger(t.accounts) && t.accounts >= 0 ? t.accounts : null,
     flags: Object.fromEntries(['canFreeze','canWipe','canPause','isPaused','canUpgrade','canAddSpecialRoles','canChangeOwner'].map(key => [key, bool(t[key])])),
     localMint: localMintAddresses(roles.data),
+    supply: displaySupply(t.supply),
+    largestBalances: largestIndexedBalances(accounts.data, t.decimals),
     burned: quantity(t.burnt, t.decimals),
     dead: quantity(apiBalance(holding.data, id), t.decimals),
     market: marketRows(market.data, id), pools, events,
