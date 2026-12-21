@@ -32,7 +32,9 @@ test('native-auth login token verifies the wallet that signed the login', async 
 
   try {
     assert.equal(await verifyForestNativeAuth(token, server), address);
-    assert.equal(await verifyForestNativeAuth(`${token.slice(0, -2)}00`, server), null);
+    const otherMessage = new Message({ address, data: Buffer.from('unrelated test message', 'utf8') });
+    const unrelated = Buffer.from(secretKey.sign(new MessageComputer().computeBytesForSigning(otherMessage))).toString('hex');
+    assert.equal(await verifyForestNativeAuth(client.getToken(address, initialPart, unrelated), server), null);
     const wrongOrigin = new NativeAuthServer({ apiUrl, acceptedOrigins: ['https://other.invalid'], maxExpirySeconds: 86400 });
     assert.equal(await verifyForestNativeAuth(token, wrongOrigin), null);
     const shortExpiry = new NativeAuthServer({ apiUrl, acceptedOrigins: [origin], maxExpirySeconds: 60 });
