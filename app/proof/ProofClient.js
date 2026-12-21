@@ -89,7 +89,7 @@ export default function ProofClient({initialToken,initialInput}) {
       const r = await fetch('/api/woody-proof/search?' + new URLSearchParams({q:term}),{signal:controller.signal});
       const data = await r.json();
       if (!r.ok || !Array.isArray(data.matches)) throw new Error();
-      if (discovery.current === controller) setLookup({matches:data.matches});
+      if (discovery.current === controller) setLookup({matches:data.matches,partial:data.partial===true,truncated:data.truncated===true});
     } catch {
       if (discovery.current === controller) setLookup({error:'Token search is temporarily unavailable. Try again, or enter an exact token ID.'});
     } finally { clearTimeout(timer); }
@@ -131,7 +131,8 @@ export default function ProofClient({initialToken,initialInput}) {
         {lookup.loading && <p role="status">Finding matching tokens…</p>}
         {lookup.error && <p role="alert">{lookup.error}</p>}
         {lookup.matches && <>
-          <p role="status">{lookup.matches.length ? 'Select the exact token you want to scan:' : 'No matching token. Try the ticker or full token ID.'}</p>
+          <p role="status">{lookup.matches.length ? 'Select the exact token you want to scan:' : lookup.partial ? 'No match in the results checked. Try a more specific name or the full token ID.' : 'No matching token. Try the ticker or full token ID.'}</p>
+          {lookup.matches.length > 0 && (lookup.partial || lookup.truncated) && <p className={styles.help}>More matches may exist. Try a more specific name or the full token ID.</p>}
           {lookup.matches.length > 0 && <ul>{lookup.matches.map(match=><li key={match.id}>
             <button type="button" onClick={()=>search(match.id)}><strong>{match.name}</strong><code>{match.id}</code><span aria-hidden="true">↗</span></button>
           </li>)}</ul>}

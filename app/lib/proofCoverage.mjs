@@ -28,7 +28,7 @@ const byToken=(raw,id,venue)=>{
     matches.set(pool,{pool,first,second,state,firstReserve,secondReserve,usd});
   }
   const priority={'active':0,'no swaps':1,'inactive':2,'paused':3,'unknown':4};
-  return {rows:[...matches.values()].sort((a,b)=>priority[a.state]-priority[b.state] || (b.usd??-1)-(a.usd??-1)).slice(0,30),matchCount:matches.size};
+  return {rows:[...matches.values()].sort((a,b)=>priority[a.state]-priority[b.state] || (b.usd??-1)-(a.usd??-1)),matchCount:matches.size};
 };
 function withdrawOnlyJex(raw,id) {
   if (!Array.isArray(raw) || !raw.length || raw.length>5000) return null;
@@ -46,7 +46,7 @@ function withdrawOnlyJex(raw,id) {
     matches.set(pool,{pool,tokens,first:tokens[0],second:tokens[1],state:'withdraw-only',
       firstReserve:null,secondReserve:null,usd:null,catalogReserves});
   }
-  return {rows:[...matches.values()].slice(0,30),matchCount:matches.size};
+  return {rows:[...matches.values()],matchCount:matches.size};
 }
 function ashMatches(payload,id) {
   const versions=[payload?.data?.pools,payload?.data?.poolsV2];
@@ -66,7 +66,7 @@ function ashMatches(payload,id) {
       matches.set(pool,{pool,tokens,first:tokens[0],second:tokens[1],state,firstReserve:null,secondReserve:null,usd:null});
     }
   }
-  return {rows:[...matches.values()].slice(0,30),matchCount:matches.size,
+  return {rows:[...matches.values()],matchCount:matches.size,
     catalogCount:loaded.reduce((sum,v)=>sum+v.length,0),status:partial?'partial':'checked'};
 }
 const register=[

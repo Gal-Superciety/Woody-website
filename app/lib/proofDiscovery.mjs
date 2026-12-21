@@ -1,6 +1,7 @@
 import { tokenId } from './woodyProof.mjs';
 
 export const SCAN_LIMIT = 12;
+const CANDIDATE_LIMIT = 40;
 const clean = value => String(value ?? '').normalize('NFKC').trim().replace(/\s+/gu,' ').toLowerCase();
 export function proofSearchTerm(value) {
   if (typeof value !== 'string' || value.length > 56) return null;
@@ -10,7 +11,7 @@ export function proofSearchTerm(value) {
 export function rankTokenMatches(payload, term) {
   if (!Array.isArray(payload) || !proofSearchTerm(term)) return null;
   const normalized = clean(term), dedup = new Map();
-  for (const row of payload.slice(0, 40)) {
+  for (const row of payload.slice(0, 3 * CANDIDATE_LIMIT)) {
     const id = tokenId(row?.identifier);
     if (!id || row.type !== 'FungibleESDT' || dedup.has(id)) continue;
     const name = typeof row.name === 'string' && row.name.trim() ? row.name.trim().slice(0,100) : id;
@@ -26,15 +27,31 @@ export function rankTokenMatches(payload, term) {
 export async function searchTokenDirectory(term, fetcher = fetch) {
   const cleaned = proofSearchTerm(term);
   if (!cleaned) return {status:400};
-  const url = new URL('https://api.multiversx.com/tokens');
-  url.search = new URLSearchParams({search:cleaned, size:String(SCAN_LIMIT)}).toString();
-  try {
-    const r = await fetcher(url.toString(), {signal:AbortSignal.timeout(6000),cache:'no-store'});
-    if (!r.ok) return {status:503};
-    const matches = rankTokenMatches(await r.json(),cleaned);
-    return matches ? {status:200,matches} : {status:503};
-  } catch { return {status:503}; }
+  const lookup = async (filters) => {
+    const url = new URL('https://api.multiversx.com/tokens');
+    url.search = new URLSearchParams({...filters,size:String(CANDIDATE_LIMIT),fields:'identifier,name,type'}).toString();
+    try {
+      const r = await fetcher(url.toString(), {signal:AbortSignal.timeout(6000),cache:'no-store'});
+      const rows = r.ok ? await r.json() : null;
+      return Array.isArray(rows) ? rows.slice(0,CANDIDATE_LIMIT) : null;
+    } catch { return null; }
+  };
+  const ops = [lookup({name:cleaned}),lookup({search:cleaned})];
+  const ticker = /^[a-z0-9]{3,20}$/.test(cleaned) ? cleaned.toUpperCase() : null;
+  if (ticker) ops.push(lookup({search:ticker.toLowerCase()+'-'}));
+  const results = await Promise.all(ops);
+  const [names,broad,tickers] = results;
+  const rows = [
+    ...(names??[]).filter(row=>clean(row?.name)===cleaned),
+    ...(tickers??[]).filter(row=>tokenId(row?.identifier)?.split('-')[0]===ticker),
+    ...(broad??[]),
+  ];
+  const matches = rankTokenMatches(rows,cleaned);
+  if (!matches.length && results.some(result=>result===null)) return {status:503};
+  const partial = results.some(result=>result===null || result.length===CANDIDATE_LIMIT);
+  return {status:200,matches,partial,truncated:new Set(rows.filter(r=>r?.type==='FungibleESDT').map(r=>tokenId(r.identifier)).filter(Boolean)).size>SCAN_LIMIT};
 }
+
 const CONTROL = [
   ['isPaused','Token transfers are paused.'],
   ['canFreeze','The manager may freeze individual token balances.'],

@@ -55,3 +55,11 @@ test('AshSwap independently reports multi-token pools and partial coverage when 
  assert.equal(full.catalogCount,2);
  assert.equal(full.matchCount,1);
 });
+
+test('all matching pool IDs survive the former 30-row limit',async()=>{
+ const rows=Array.from({length:41},(_,i)=>({base:a,target:b,pool_id:i+1,state:'Active'}));
+ const result=await call(rows,[],0);
+ assert.equal(result[0].matchCount,41);
+ assert.equal(result[0].rows.length,41);
+ assert.equal(result[0].rows.at(-1).pool,'#41');
+});

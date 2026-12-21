@@ -15,15 +15,29 @@ test('search prioritizes exact names and keeps distinct same-ticker IDs; exclude
   ],'woody');
   assert.deepEqual(results.map(x=>x.id),['WOODY-123abc','WOODY-5f9d9c','WOODYONE-826f23']);
 });
-test('search sends a bounded lookup to official API and distinguishes unavailable and no matches',async()=>{
-  const okay=await searchTokenDirectory('WoodyToken',async url=>{
-    assert.equal(url,'https://api.multiversx.com/tokens?search=woodytoken&size=12');
-    return Response.json([token('WOODY-5f9d9c','WoodyToken')]);
+test('exact lookup finds names and tickers even if pushed out of the broad page',async()=>{
+  const noisy=Array.from({length:40},(_,i)=>token('NOISE-'+i.toString(16).padStart(6,'0'),'Maximum '+i));
+  const sample=await searchTokenDirectory('MAX',async raw=>{
+    const url=new URL(raw);
+    assert.equal(url.origin,'https://api.multiversx.com');
+    assert.equal(url.searchParams.get('size'),'40');
+    if(url.searchParams.has('name'))return Response.json([token('TEST-111aaa','Max')]);
+    if(url.searchParams.get('search')==='max-')return Response.json([token('MAX-222bbb','Maximum'),token('SUPERMAX-333ccc','Extraneous')]);
+    return Response.json(noisy);
   });
-  assert.equal(okay.matches[0].id,'WOODY-5f9d9c');
-  assert.deepEqual(await searchTokenDirectory('zzzz',async()=>Response.json([])),{status:200,matches:[]});
+  assert.deepEqual(sample.matches.slice(0,2).map(m=>m.id),['MAX-222bbb','TEST-111aaa']);
+  assert.equal(sample.matches.some(m=>m.id==='SUPERMAX-333ccc'),false);
+  assert.equal(sample.partial,true);
+  assert.equal(sample.truncated,true);
+});
+test('directory outage is not zero matches; useful partial results are preserved',async()=>{
+  assert.deepEqual(await searchTokenDirectory('zzzz',async()=>Response.json([])),{status:200,matches:[],partial:false,truncated:false});
   assert.deepEqual(await searchTokenDirectory('zzzz',async()=>Response.json({error:'upstream'})),{status:503});
   assert.deepEqual(await searchTokenDirectory('zzzz',async()=>{throw new Error('timeout');}),{status:503});
+  const sample=await searchTokenDirectory('WOODY',async raw=>new URL(raw).searchParams.get('search')==='woody-'?
+    Response.json([token('WOODY-5f9d9c','WoodyToken')]):new Response(null,{status:503}));
+  assert.equal(sample.matches[0].id,'WOODY-5f9d9c');
+  assert.equal(sample.partial,true);
 });
 test('quick read distinguishes active roles, incomplete sources and missing or zero market estimates',()=>{
   let overview=summarizeProof({flags:{...flags,canFreeze:true},localMint:['observed'],market:[{usd:1},{usd:120},{usd:0},{usd:null}]});
