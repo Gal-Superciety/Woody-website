@@ -16,3 +16,13 @@ first. An exact ID bypasses the list. The quick read shows indexed price and
 holders, the largest indexed pair with an estimate, and risk observations
 from verified token permissions and active mint roles. Missing data is
 shown explicitly, never treated as proof of safety.
+
+## DEX catalog coverage
+
+The quick quote-market table remains indexed. The separate direct-source
+panel checks OneDex's pair catalog and the xExchange catalog and total count.
+It does not add their figures to the indexed numbers, and visible examples
+are capped at 30 per venue with the exact catalog match count disclosed.
+JEXchange, AshSwap and other DEXs are not yet checked directly. XOXNO
+routing is not treated as an extra source of pool reserves. A missing
+endpoint or incomplete xExchange response never implies zero liquidity.

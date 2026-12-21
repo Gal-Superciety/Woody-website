@@ -6,6 +6,7 @@ import { DEAD, tokenId, WOODY } from '../lib/woodyProof.mjs';
 import { proofSearchTerm, summarizeProof } from '../lib/proofDiscovery.mjs';
 import { proofInitialToken, proofReportPath } from '../lib/proofNavigation.mjs';
 import styles from './proof.module.css';
+import ProofCoverage from './ProofCoverage';
 
 const explorer = 'https://explorer.multiversx.com';
 const api = 'https://api.multiversx.com';
@@ -198,6 +199,7 @@ export default function ProofClient({initialToken,initialInput}) {
         </article>)}</div>
         <p className={styles.help}>Routine LP burns can happen during withdrawals and aren’t counted here as permanently protected liquidity.</p>
       </section>}
+      <ProofCoverage key={report.id} id={report.id} />
       <section id="proof-markets" className={styles.panel}>
         <p className={styles.kicker}>MARKET DIRECTORY / DEX SCREENER</p><h2>Where it trades</h2>
         {report.market === null ? <p className={styles.help}>Market source unavailable.</p> : report.market.length === 0 ? <p className={styles.help}>No pairs returned by this source. Other pools may exist.</p> : <>
