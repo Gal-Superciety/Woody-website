@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { DEAD, tokenId, WOODY } from '../lib/woodyProof.mjs';
-import { proofSearchTerm, summarizeProof } from '../lib/proofDiscovery.mjs';
+import { proofSearchTerm, summarizeProof, isHistoricalJex } from '../lib/proofDiscovery.mjs';
 import { proofInitialToken, proofReportPath } from '../lib/proofNavigation.mjs';
 import styles from './proof.module.css';
 import ProofCoverage from './ProofCoverage';
@@ -216,7 +216,7 @@ export default function ProofClient({initialToken,initialInput}) {
         <p className={styles.kicker}>MARKET DIRECTORY / DEX SCREENER</p><h2>Indexed pool listings</h2>
         {report.market === null ? <p className={styles.help}>Market source unavailable.</p> : report.market.length === 0 ? <p className={styles.help}>No pairs returned by this source. Other pools may exist.</p> : <>
           <p className={styles.help}>Indicative USD liquidity for up to 20 indexed pairs. Listings may include inactive or withdrawal-only pools. A listing is not proof of locked liquidity.</p>
-          <ul className={styles.list}>{report.market.map(p=><li key={p.dex+':'+p.pair}><div><strong>{p.base.split('-')[0]} / {p.quote.split('-')[0]}</strong><small>{p.dex}</small></div><div>{p.usd === null ? 'Unknown' : usd.format(p.usd)} <Evidence href={'https://dexscreener.com/multiversx/' + p.pair}>Market pair</Evidence></div></li>)}</ul>
+          <ul className={styles.list}>{report.market.map(p=><li key={p.dex+':'+p.pair}><div><strong>{p.base.split('-')[0]} / {p.quote.split('-')[0]}</strong><small>{p.dex}</small></div><div>{isHistoricalJex(p.dex) ? 'Historical listing' : p.usd === null ? 'Unknown' : usd.format(p.usd)} <Evidence href={'https://dexscreener.com/multiversx/' + p.pair}>Market pair</Evidence></div></li>)}</ul>
         </>}
       </section>
       {report.events && <section className={styles.panel}>

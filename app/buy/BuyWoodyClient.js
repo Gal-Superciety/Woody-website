@@ -18,12 +18,6 @@ const venues = [
     detail: 'WOODY/WEGLD trading and liquidity on OneDex',
     status: 'Trading venue',
   },
-  {
-    name: 'JEX',
-    href: 'https://app.jexchange.io/?buyToken=WOODY-5f9d9c&paymentToken=EGLD',
-    detail: 'WOODY/JEX, WOODY/BOBER and WOODY/OLV pools are tracked',
-    status: 'Trading venue',
-  },
 ];
 
 export default function BuyWoodyPage() {
@@ -88,7 +82,7 @@ export default function BuyWoodyPage() {
           </p>
         </div>
 
-        <div className="mt-6 grid gap-3 md:grid-cols-3">
+        <div className="mt-6 grid gap-3 md:grid-cols-2">
           {venues.map((venue) => (
             <article key={venue.name} className="app-dashboard-card flex flex-col">
               <div className="flex items-center justify-between gap-3">
@@ -102,6 +96,7 @@ export default function BuyWoodyPage() {
             </article>
           ))}
         </div>
+        <p className="mt-4 text-sm text-white/55">JEX is not listed as a trading venue after its withdrawal-only announcement. Historical pool identities remain available in <Link href="/proof" className="underline">WOODY Proof</Link>.</p>
       </section>
 
 
