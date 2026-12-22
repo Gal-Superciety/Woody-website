@@ -7,6 +7,7 @@ import { proofSearchTerm, summarizeProof, isHistoricalJex } from '../lib/proofDi
 import { proofInitialToken, proofReportPath } from '../lib/proofNavigation.mjs';
 import styles from './proof.module.css';
 import ProofCoverage from './ProofCoverage';
+import { analyzeProof } from '../lib/proofAnalysis.mjs';
 
 const explorer = 'https://explorer.multiversx.com';
 const api = 'https://api.multiversx.com';
@@ -15,7 +16,7 @@ const checks = [
   ['canFreeze','Freeze individual balances'], ['canWipe','Wipe frozen balances'],
   ['canPause','Pause token transfers'], ['isPaused','Transfers currently paused'],
   ['canUpgrade','Change token properties'], ['canAddSpecialRoles','Assign special roles'],
-  ['canChangeOwner','Transfer token management'],
+  ['canChangeOwner','Transfer token management'], ['canMint','Mintable property'],
 ];
 const errors = {
   invalid_id: 'Paste the full token ID, including its six-character suffix. Example: WOODY-5f9d9c.',
@@ -45,6 +46,7 @@ export default function ProofClient({initialToken,initialInput}) {
   const [input, setInput] = useState(initialInput);
   const [query, setQuery] = useState({ value: initialToken });
   const [report, setReport] = useState(null);
+  const [coverage,setCoverage] = useState(null);
   const [error,setError] = useState('');
   const [loading,setLoading] = useState(true);
   const [copy,setCopy] = useState('');
@@ -103,7 +105,7 @@ export default function ProofClient({initialToken,initialInput}) {
       router.push(path, { scroll: false });
       if (id !== initialToken) return;
     }
-    setError(''); setCopy(''); setReport(null); setLoading(true);
+    setError(''); setCopy(''); setReport(null); setCoverage(null); setLoading(true);
     setInput(id);
     setQuery({ value: id });
   }
@@ -115,6 +117,7 @@ export default function ProofClient({initialToken,initialInput}) {
   }
 
   const overview = report ? summarizeProof(report) : null;
+  const analysis = report ? analyzeProof(report,coverage) : null;
   return <main className={styles.shell}>
     <header className={styles.hero}>
       <p className={styles.kicker}>WOODY LABS <span/> MULTIVERSX MAINNET</p>
@@ -167,6 +170,15 @@ export default function ProofClient({initialToken,initialInput}) {
         <p className={styles.help}>{overview.pairsCount === null ? 'Market data unavailable.' : overview.pairsCount === 0 ? 'No pairs found in the index. Other pools may exist.' : overview.pricedCount + ' of ' + overview.pairsCount + ' displayed pools returned estimated liquidity.'} A large pool does not prove its liquidity is locked. No rating or buy/sell recommendation.</p>
         <div className={styles.sources}><Evidence href={api + '/tokens/' + report.id}>Price and holder source</Evidence><a className={styles.evidence} href="#proof-markets">View pool details ↓</a></div>
       </section>
+      <section className={styles.panel} aria-label="Token analysis">
+        <p className={styles.kicker}>WOODY MONITOR / EVIDENCE-BASED ANALYSIS</p><h2>What the evidence means</h2>
+        <p className={styles.help}>Interpretation of the public evidence for this exact token ID. Review signals are not a safety score or recommendation.</p>
+        {report.poolTokenEvidence && <p className={styles.attention}>This ID resembles a pool receipt. Its distribution and management are not equivalent to the underlying project token.</p>}
+        <div className={styles.analysisGrid}>{[['Management & supply',analysis.management],['Holder concentration',analysis.concentration],['Liquidity & execution',analysis.liquidity]].map(([label,card])=><article key={label}>
+          <p className={styles.kicker}>{label}</p><h3>{card.heading}</h3>
+          <ul>{card.findings.map(f=><li key={f}>{f}</li>)}</ul><p className={styles.analysisNext}><strong>Next check:</strong> {card.next}</p>
+        </article>)}</div>
+      </section>
       <div className={styles.grid}>
         <section className={styles.panel}>
           <p className={styles.kicker}>02 / PERMISSIONS</p><h2>Who can change what?</h2>
@@ -213,7 +225,7 @@ export default function ProofClient({initialToken,initialInput}) {
         </article>)}</div>
         <p className={styles.help}>Routine LP burns can happen during withdrawals and aren’t counted here as permanently protected liquidity.</p>
       </section>}
-      <ProofCoverage key={report.id} id={report.id} />
+      <ProofCoverage key={report.id} id={report.id} onResult={setCoverage} />
       <section id="proof-markets" className={styles.panel}>
         <p className={styles.kicker}>MARKET DIRECTORY / DEX SCREENER</p><h2>Indexed pool listings</h2>
         {report.market === null ? <p className={styles.help}>Market source unavailable.</p> : report.market.length === 0 ? <p className={styles.help}>No pairs returned by this source. Other pools may exist.</p> : <>
