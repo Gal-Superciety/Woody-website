@@ -51,3 +51,10 @@ test('quick read distinguishes active roles, incomplete sources and missing or z
   assert.equal(overview.pairsCount,null);
   assert.equal(summarizeProof({flags,localMint:[],market:[]}).label,'No controls flagged in these checks');
 });
+
+test('JEX indexed estimates do not count as priced pools or largest liquidity',()=>{
+ const result=summarizeProof({flags,localMint:[],market:[{dex:'jexchange',usd:999},{dex:'onedex',usd:12}]});
+ assert.equal(result.pricedCount,1);
+ assert.equal(result.top.usd,12);
+ assert.equal(result.pairsCount,2);
+});

@@ -61,6 +61,7 @@ const CONTROL = [
   ['canAddSpecialRoles','New special roles can be assigned.'],
   ['canChangeOwner','Token management can be transferred.'],
 ];
+export const isHistoricalJex = dex => ['jex','jexchange','jex-change'].includes(dex?.toLowerCase());
 const validUsd = value => typeof value === 'number' && Number.isFinite(value) && value >= 0;
 export function summarizeProof(report) {
   const flags=report.flags ?? {};
@@ -70,7 +71,7 @@ export function summarizeProof(report) {
   const controlsIncomplete=!mintChecked || CONTROL.some(([key])=>typeof flags[key]!=='boolean');
   const label=signals.length ? 'Controls to review' : controlsIncomplete ? 'Checks incomplete' : 'No controls flagged in these checks';
   const pairs=Array.isArray(report.market) ? report.market : null;
-  const priced=pairs?.filter(p=>validUsd(p.usd)).sort((a,b)=>b.usd-a.usd) ?? [];
-  const top=priced.find(p=>!['jex','jexchange','jex-change'].includes(p.dex?.toLowerCase())) ?? null;
+  const priced=pairs?.filter(p=>!isHistoricalJex(p.dex)&&validUsd(p.usd)).sort((a,b)=>b.usd-a.usd) ?? [];
+  const top=priced[0] ?? null;
   return {signals,controlsIncomplete,label,top,pairsCount:pairs?.length ?? null,pricedCount:priced.length};
 }

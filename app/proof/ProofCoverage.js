@@ -4,8 +4,7 @@ import styles from './proof.module.css';
 const usd=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
 const label={
   checked:'Catalog checked',partial:'Catalog may be incomplete',unavailable:'Source unavailable',
-  'withdraw-only':'Withdrawals only · not swap liquidity',
-  'withdraw-only unavailable':'Withdrawals only · catalog unavailable',
+  historical:'Historical pool identity · not swap liquidity',
   'not integrated':'Not checked directly',router:'Routing source, not a separate pool',
 };
 export default function ProofCoverage({id}){
@@ -30,15 +29,16 @@ export default function ProofCoverage({id}){
     {data&&<div className={styles.pools}>{data.venues.map(v=>{const limit=shown[v.venue]??30;return <article key={v.venue}>
       <h3>{v.venue}</h3>
       <p className={styles.kicker}>{label[v.status]??'Unknown'}</p>
+      {v.status==='historical'&&<p className={styles.help}>JEX announced withdrawal-only mode and retirement on December 31, 2026. Historical catalog captured {v.archivedAt}. No current reserves, withdrawal rights or execution are verified.</p>}
       {v.rows.length>0&&<ul className={styles.list}>{v.rows.slice(0,limit).map(p=><li key={p.pool}>
         <div><strong>{(p.tokens??[p.first,p.second]).map(t=>t.split('-')[0]).join(' / ')}</strong><small>{p.state} · {p.pool.startsWith('#')?'Pair '+p.pool:'pool you can inspect'}</small>
-          {p.catalogReserves?.every(v=>v!==null)&&<small>Catalog reserves (not live-verified): {p.catalogReserves.join(' / ')}</small>}
+          {p.lp&&<small>LP: {p.lp}</small>}
           {p.firstReserve!==null&&p.secondReserve!==null&&<small>Reserves: {p.firstReserve} / {p.secondReserve}</small>}</div>
         <div>{p.usd!==null&&<small>{usd.format(p.usd)} estimate</small>}{!p.pool.startsWith('#')&&<a className={styles.evidence} href={'https://explorer.multiversx.com/accounts/'+p.pool}>Pool ↗</a>}</div>
       </li>)}</ul>}
       {v.rows.length>30&&<p className={styles.help}>Showing {Math.min(limit,v.rows.length)} of {v.rows.length} matching catalog pools.</p>}
       {v.rows.length>limit&&<button type="button" className={styles.evidence} onClick={()=>setShown(data=>({...data,[v.venue]:limit+30}))}>Show more {v.venue} pools</button>}
-      {!v.rows.length&&(v.status==='checked'||v.status==='withdraw-only')&&<p className={styles.help}>No matching pool in this catalog.</p>}
+      {!v.rows.length&&(v.status==='checked'||v.status==='historical')&&<p className={styles.help}>No matching pool in this catalog.</p>}
       {v.source&&<p className={styles.help}><a className={styles.evidence} href={v.source}>Source ↗</a></p>}
     </article>})}</div>}
     {data&&<p className={styles.help}>Catalogs checked at <time dateTime={data.checkedAt}>{data.checkedAt.slice(0,16).replace('T',' ')} UTC</time>. Sources may lag the chain.</p>}
