@@ -1,4 +1,5 @@
 import { tokenId } from './woodyProof.mjs';
+import { poolTokenEvidence } from './proofTokenKind.mjs';
 
 export const SCAN_LIMIT = 12;
 const CANDIDATE_LIMIT = 40;
@@ -8,28 +9,33 @@ export function proofSearchTerm(value) {
   const term = clean(value);
   return term.length >= 2 && term.length <= 48 && /^[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N} .'’_-]*$/u.test(term) ? term : null;
 }
-export function rankTokenMatches(payload, term) {
+function rankedTokenMatches(payload, term) {
   if (!Array.isArray(payload) || !proofSearchTerm(term)) return null;
   const normalized = clean(term), dedup = new Map();
   for (const row of payload.slice(0, 3 * CANDIDATE_LIMIT)) {
     const id = tokenId(row?.identifier);
-    if (!id || row.type !== 'FungibleESDT' || dedup.has(id)) continue;
+    if (!id || row.type !== 'FungibleESDT' || dedup.has(id) || poolTokenEvidence(row)) continue;
     const name = typeof row.name === 'string' && row.name.trim() ? row.name.trim().slice(0,100) : id;
     const ticker = id.split('-')[0];
     const fields = [clean(id), clean(ticker), clean(name)];
     const rank = fields.includes(normalized) ? 0 : fields.some(s=>s.startsWith(normalized)) ? 1 :
       fields.some(s=>s.includes(normalized)) ? 2 : 3;
-    dedup.set(id,{ id,name,ticker,rank });
+    if (rank < 3) dedup.set(id,{ id,name,ticker,rank });
   }
-  return [...dedup.values()].sort((a,b)=>a.rank-b.rank || a.id.localeCompare(b.id))
-    .slice(0, SCAN_LIMIT).map(({id,name,ticker})=>({id,name,ticker}));
+  const ranked = [...dedup.values()].sort((a,b)=>a.rank-b.rank || a.id.localeCompare(b.id));
+  // When the user enters an exact ticker or name, never mix in fuzzy hits.
+  // Retain every distinct exact candidate, not an asserted 'official' token.
+  return ranked[0]?.rank === 0 ? ranked.filter(row=>row.rank===0) : ranked;
+}
+export function rankTokenMatches(payload, term) {
+  return rankedTokenMatches(payload,term)?.slice(0,SCAN_LIMIT).map(({id,name,ticker})=>({id,name,ticker})) ?? null;
 }
 export async function searchTokenDirectory(term, fetcher = fetch) {
   const cleaned = proofSearchTerm(term);
   if (!cleaned) return {status:400};
   const lookup = async (filters) => {
     const url = new URL('https://api.multiversx.com/tokens');
-    url.search = new URLSearchParams({...filters,size:String(CANDIDATE_LIMIT),fields:'identifier,name,type'}).toString();
+    url.search = new URLSearchParams({...filters,size:String(CANDIDATE_LIMIT),fields:'identifier,name,type,owner'}).toString();
     try {
       const r = await fetcher(url.toString(), {signal:AbortSignal.timeout(6000),cache:'no-store'});
       const rows = r.ok ? await r.json() : null;
@@ -46,10 +52,11 @@ export async function searchTokenDirectory(term, fetcher = fetch) {
     ...(tickers??[]).filter(row=>tokenId(row?.identifier)?.split('-')[0]===ticker),
     ...(broad??[]),
   ];
-  const matches = rankTokenMatches(rows,cleaned);
+  const ranked = rankedTokenMatches(rows,cleaned);
+  const matches = ranked.slice(0,SCAN_LIMIT).map(({id,name,ticker})=>({id,name,ticker}));
   if (!matches.length && results.some(result=>result===null)) return {status:503};
   const partial = results.some(result=>result===null || result.length===CANDIDATE_LIMIT);
-  return {status:200,matches,partial,truncated:new Set(rows.filter(r=>r?.type==='FungibleESDT').map(r=>tokenId(r.identifier)).filter(Boolean)).size>SCAN_LIMIT};
+  return {status:200,matches,partial,truncated:ranked.length>SCAN_LIMIT};
 }
 
 const CONTROL = [
