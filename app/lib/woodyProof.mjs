@@ -1,3 +1,4 @@
+import { poolTokenEvidence } from './proofTokenKind.mjs';
 export const WOODY = 'WOODY-5f9d9c';
 export const DEAD = 'erd1' + 'dead'.repeat(12) + 'deaqtv0gag';
 const ROUTER = 'erd1qqqqqqqqqqqqqpgqqz6vp9y50ep867vnr296mqf3dduh6guvmvlsu3sujc';
@@ -135,6 +136,7 @@ export async function buildProof(id, fetcher = fetch) {
   return { status: 200, report: {
     id, name: typeof t.name === 'string' ? t.name.slice(0,100) : id,
     owner: ADDRESS.test(t.owner ?? '') ? t.owner : null,
+    poolTokenEvidence: poolTokenEvidence(t),
     priceUsd: typeof t.price === 'number' && Number.isFinite(t.price) && t.price > 0 ? t.price : null,
     holderCount: Number.isSafeInteger(t.accounts) && t.accounts >= 0 ? t.accounts : null,
     flags: Object.fromEntries(['canFreeze','canWipe','canPause','isPaused','canUpgrade','canAddSpecialRoles','canChangeOwner'].map(key => [key, bool(t[key])])),

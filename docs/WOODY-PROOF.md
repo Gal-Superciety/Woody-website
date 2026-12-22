@@ -10,8 +10,7 @@ Public, read-only `/proof` and `/proof?token=WOODY-5f9d9c`. Search by name or en
 
 ## Token Scanner quick path
 
-On `/proof`, search a name or ticker, then select the exact ESDT ID. The
-The scanner combines bounded direct name, ticker and broad lookups before ranking. It displays up to 12 results and signals partial or truncated results. An exact ID bypasses the list. The quick read shows indexed price and
+On `/proof`, search a name or ticker, then select the exact ESDT ID. The scanner combines bounded direct name, ticker and broad lookups before ranking. Exact non-LP matches suppress fuzzy alternatives; distinct exact IDs remain selectable. LP candidates are omitted when supported by archived exact identity or contract issuer plus distinctive LP naming; this is not exhaustive classification or proof of authenticity. A full ID bypasses the search list for deliberate inspection, with identified LP-style tokens labeled in the report. It displays up to 12 results and signals partial or truncated results. The quick read shows indexed price and
 holders, reported supply and the ten largest indexed account balances (including contracts and the dead address), the largest indexed pair with an estimate, and risk observations
 from verified token permissions and active mint roles. Missing data is
 shown explicitly, never treated as proof of safety.
@@ -21,6 +20,6 @@ shown explicitly, never treated as proof of safety.
 The quick quote-market table remains indexed. The separate direct-source
 panel checks OneDex's pair catalog and the xExchange catalog and total count.
 It does not add their figures to the indexed numbers, and shows the exact catalog match count. Pools appear in groups of 30 with a control to reveal the rest.
-JEXchange shows native catalog listings separately as withdrawal-only; its reserves are indexed and are not included in swap liquidity. AshSwap queries its V1/V2 official catalog directly for matching pool IDs and status; estimates and reserves are not shown until units are verified. Other venues are not yet checked directly. XOXNO
+JEXchange shows dated historical pool identities from the 22 December 2026 archive; no current reserves or USD value are claimed or added to swap liquidity. AshSwap queries its V1/V2 official catalog directly for matching pool IDs and status; estimates and reserves are not shown until units are verified. Other venues are not yet checked directly. XOXNO
 routing is not treated as an extra source of pool reserves. A missing
 endpoint or incomplete xExchange response never implies zero liquidity.

@@ -131,8 +131,9 @@ export default function ProofClient({initialToken,initialInput}) {
         {lookup.loading && <p role="status">Finding matching tokens…</p>}
         {lookup.error && <p role="alert">{lookup.error}</p>}
         {lookup.matches && <>
-          <p role="status">{lookup.matches.length ? 'Select the exact token you want to scan:' : lookup.partial ? 'No match in the results checked. Try a more specific name or the full token ID.' : 'No matching token. Try the ticker or full token ID.'}</p>
+          <p role="status">{lookup.matches.length ? 'Select the exact token you want to scan:' : lookup.partial ? 'No match in the results checked. Try a more specific name or the full token ID.' : 'No matching project token. LP positions are shown in the underlying token’s liquidity section. You can also enter an exact token ID.'}</p>
           {lookup.matches.length > 0 && (lookup.partial || lookup.truncated) && <p className={styles.help}>More matches may exist. Try a more specific name or the full token ID.</p>}
+          {lookup.matches.length > 0 && <p className={styles.help}>Exact name or ticker matches take priority. Identifiable LP tokens are omitted. Names can be reused; check the full token ID.</p>}
           {lookup.matches.length > 0 && <ul>{lookup.matches.map(match=><li key={match.id}>
             <button type="button" onClick={()=>search(match.id)}><strong>{match.name}</strong><code>{match.id}</code><span aria-hidden="true">↗</span></button>
           </li>)}</ul>}
@@ -149,6 +150,7 @@ export default function ProofClient({initialToken,initialInput}) {
     {!lookup && !loading && !error && report && overview && <>
       <section className={styles.identity} aria-label="Token identity">
         <div><p className={styles.kicker}>01 / TOKEN IDENTITY</p><h2>{report.name}</h2><code>{report.id}</code>
+          {report.poolTokenEvidence && <p className={styles.attention}>Identified as an LP-style token, not the underlying project token. Evidence: {report.poolTokenEvidence}.</p>}
           <p>Report generated <time dateTime={report.checkedAt}>{utc(report.checkedAt)}</time>. Indexed sources may lag the chain.</p>
         </div>
         <div className={styles.actions}><Evidence href={tokenLink(report.id)}>View in Explorer</Evidence><button type="button" onClick={share}>Copy report link</button><span role="status">{copy}</span></div>
