@@ -7,7 +7,7 @@ const label={
   historical:'Historical pool identity · not swap liquidity',
   'not integrated':'Not checked directly',router:'Routing source, not a separate pool',
 };
-export default function ProofCoverage({id}){
+export default function ProofCoverage({id,onResult}){
   const [data,setData]=useState(null);
   const [shown,setShown]=useState({});
   const [error,setError]=useState(false);
@@ -16,11 +16,11 @@ export default function ProofCoverage({id}){
     const timer=setTimeout(()=>controller.abort(),11000);
     let active=true;
     fetch('/api/woody-proof/coverage?token='+encodeURIComponent(id),{signal:controller.signal})
-      .then(async r=>{const next=await r.json();if(!r.ok||next.id!==id||!Array.isArray(next.venues))throw Error();if(active)setData(next);})
-      .catch(()=>{if(active)setError(true);})
+      .then(async r=>{const next=await r.json();if(!r.ok||next.id!==id||!Array.isArray(next.venues))throw Error();if(active){setData(next);onResult(next); }})
+      .catch(()=>{if(active){setError(true);onResult({id,error:true});}})
       .finally(()=>clearTimeout(timer));
     return ()=>{active=false;clearTimeout(timer);controller.abort();};
-  },[id]);
+  },[id,onResult]);
   return <section className={styles.panel} aria-label="DEX coverage">
     <p className={styles.kicker}>LIQUIDITY / DIRECT DEX SOURCES</p><h2>Where we checked</h2>
     <p className={styles.help}>Direct catalogs are a second source, not a guarantee of every on-chain pool. A routing quote can use pools already listed here. We do not add these figures to the indexer figures below.</p>

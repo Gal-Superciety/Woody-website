@@ -139,7 +139,7 @@ export async function buildProof(id, fetcher = fetch) {
     poolTokenEvidence: poolTokenEvidence(t),
     priceUsd: typeof t.price === 'number' && Number.isFinite(t.price) && t.price > 0 ? t.price : null,
     holderCount: Number.isSafeInteger(t.accounts) && t.accounts >= 0 ? t.accounts : null,
-    flags: Object.fromEntries(['canFreeze','canWipe','canPause','isPaused','canUpgrade','canAddSpecialRoles','canChangeOwner'].map(key => [key, bool(t[key])])),
+    flags: Object.fromEntries(['canFreeze','canWipe','canPause','isPaused','canUpgrade','canAddSpecialRoles','canChangeOwner','canMint'].map(key => [key, bool(t[key])])),
     localMint: localMintAddresses(roles.data),
     supply: displaySupply(t.supply),
     largestBalances: largestIndexedBalances(accounts.data, t.decimals),
