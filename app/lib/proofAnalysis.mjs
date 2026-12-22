@@ -30,7 +30,7 @@ export function analyzeProof(report,coverage){
   const quick=summarizeProof(report),flags=report.flags??{},mint=Array.isArray(report.localMint)?report.localMint.length:null;
   const transferControls=['canFreeze','canWipe','canPause'].some(key=>flags[key]===true);
   const governance=['canUpgrade','canAddSpecialRoles','canChangeOwner'].some(key=>flags[key]===true);
-  const management={heading:flags.isPaused===true?'Transfers reported paused':transferControls||governance||flags.canMint===true||mint>0?'Management powers need review':quick.controlsIncomplete?'Management evidence incomplete':'No listed management powers flagged',
+  const management={heading:flags.isPaused===true?'Transfers reported paused':transferControls||governance||flags.canMint===true||mint>0?'Management powers need review':(quick.controlsIncomplete||CONTROL_KEYS.some(k=>typeof flags[k]!=='boolean'))?'Management evidence incomplete':'No listed management powers flagged',
     findings:[flags.isPaused===true?'The metadata reports paused transfers; check whether transfers are currently possible.':null,
       transferControls?'Freeze, wipe or pause powers are reported. They can affect whether holders can move balances; they do not prove misuse.':null,
       flags.canMint===true?'The metadata reports the mintable property; this is separate from checking current local roles.':flags.canMint===false?'The metadata reports the mintable property disabled. Local roles are checked separately.': 'The mintable property was unavailable.',
