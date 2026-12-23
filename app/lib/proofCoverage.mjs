@@ -1,3 +1,4 @@
+import {DINO,scanDino} from './dinoVox.mjs';
 import {JEX_ARCHIVE,JEX_ARCHIVED_AT} from './jexArchive.mjs';
 import {tokenId} from './woodyProof.mjs';
 export const ONEDEX_PAIRS='https://api.onedex.app/pairs';
@@ -63,6 +64,7 @@ const register=[
   ['xExchange',XEX_PAIRS,'catalog'],
   ['JEXchange',null,'historical'],
   ['AshSwap V1/V2',ASH_PAIRS,'ash'],
+  ['DinoVox',DINO,'dino'],
   ['Other DEXs',null,'not integrated'],
   ['XOXNO routing','https://explorer.multiversx.com/transactions/bf5be198b7674e211a782331c8fa6b18840e3b0f4c1de37d4c606b45c1f788f4','router'],
 ];
@@ -76,8 +78,9 @@ export async function scanDexCatalogs(id,fetcher=fetch){
       return parsed;
     }catch{return null;}
   }
-  const [one,x,n,ash]=await Promise.all([get(ONEDEX_PAIRS),get(XEX_PAIRS),get(XEX_COUNT),get(ASH_PAIRS)]);
+  const [one,x,n,ash,dino]=await Promise.all([get(ONEDEX_PAIRS),get(XEX_PAIRS),get(XEX_COUNT),get(ASH_PAIRS),scanDino(id,get)]);
   return register.map(([venue,source,kind])=>{
+    if(kind==='dino')return {venue,source,...dino};
     if(kind==='ash'){
       const found=ashMatches(ash,id);
       return {venue,source,status:found?.status??'unavailable',rows:found?.rows??[],
