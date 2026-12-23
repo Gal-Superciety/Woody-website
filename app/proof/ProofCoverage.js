@@ -30,6 +30,7 @@ export default function ProofCoverage({id,onResult}){
       <h3>{v.venue}</h3>
       <p className={styles.kicker}>{label[v.status]??'Unknown'}</p>
       {v.status==='historical'&&<p className={styles.help}>JEX announced withdrawal-only mode and retirement on December 31, 2026. Historical catalog captured {v.archivedAt}. No current reserves, withdrawal rights or execution are verified.</p>}
+      {v.venue==='DinoVox'&&v.rows.length>0&&<p className={styles.help}>DinoVox AMM estimates exclude order books and pools routed through other exchanges.</p>}
       {v.rows.length>0&&<ul className={styles.list}>{v.rows.slice(0,limit).map(p=><li key={p.pool}>
         <div><strong>{(p.tokens??[p.first,p.second]).map(t=>t.split('-')[0]).join(' / ')}</strong><small>{p.state} · {p.pool.startsWith('#')?'Pair '+p.pool:'pool you can inspect'}</small>
           {p.lp&&<small>LP: {p.lp}</small>}
