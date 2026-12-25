@@ -15,3 +15,21 @@ export function resolveWalletReturnPath({ requested, pending, current } = {}) {
     || safeWalletReturnPath(current)
     || '/app';
 }
+
+export function mobileWalletOptions(origin, destination, android=false) {
+  const path = safeWalletReturnPath(destination) || '/profile';
+  const callback = new URL('/profile', origin);
+  callback.searchParams.set('returnTo', path);
+  callback.searchParams.set('xportal', 'return');
+  const redirect = { universal: callback.href };
+  // Android wallets may open the redirect with ACTION_VIEW. Use HTTPS
+  // so the OS can hand the URL back to a browser without a custom scheme.
+  if (android) redirect.native = callback.href;
+  return { metadata: {
+    name: 'WOODY Meme',
+    description: 'WOODY on MultiversX',
+    url: callback.origin,
+    icons: [callback.origin + '/woody-logo.png'],
+    redirect,
+  }};
+}
