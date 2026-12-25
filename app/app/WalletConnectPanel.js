@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { QRCodeSVG } from 'qrcode.react';
-import { resolveWalletReturnPath, WALLET_RETURN_KEY } from '../lib/walletRoutes.mjs';
+import { mobileWalletOptions, resolveWalletReturnPath, WALLET_RETURN_KEY } from '../lib/walletRoutes.mjs';
 
 const STORAGE_KEY = 'woody:multiversx-wallet-session';
 const WEB_WALLET_URL = 'https://wallet.multiversx.com';
@@ -186,6 +186,18 @@ export default function WalletConnectPanel({ onWalletChange } = {}) {
         };
         provider = new Provider(callbacks, CHAIN_ID, WALLETCONNECT_RELAY_URL, WALLETCONNECT_PROJECT_ID);
         await provider.init();
+        // A callback tab can arrive before WalletConnect finishes saving the session.
+        const callback = new URL(window.location.href);
+        if (callback.searchParams.get('xportal') === 'return' && !provider.isConnected?.()) {
+          await new Promise(resolve => window.setTimeout(resolve, 1800));
+          if (!mounted) return;
+          if (!provider.isConnected?.()) {
+            // Recreate the SDK's in-memory session cache once, never initiate a new pairing.
+            callback.searchParams.delete('xportal');
+            window.location.replace(callback.href);
+            return;
+          }
+        }
         const verifiedAddress = provider.isConnected?.() ? await provider.getAddress?.() : '';
         if (!mounted) return;
         if (!isValidAddress(verifiedAddress)) {
@@ -234,6 +246,7 @@ export default function WalletConnectPanel({ onWalletChange } = {}) {
   };
 
   const saveSession = (nextAddress, nextProviderType, nextProvider) => {
+    if (nextProviderType === 'xPortal' && pendingXPortalRef.current !== nextProvider) return;
     if (!isValidAddress(nextAddress)) {
       failConnection(FRIENDLY_FAILURE);
       return;
@@ -252,18 +265,26 @@ export default function WalletConnectPanel({ onWalletChange } = {}) {
   };
 
   useEffect(() => {
+    if (!xPortalUri) return;
+    let active = true;
     const resumePendingConnection = async () => {
       if (document.visibilityState === 'hidden') return;
       const provider = pendingXPortalRef.current;
       if (!provider?.isConnected?.()) return;
-      const connectedAddress = await provider.getAddress?.();
+      const connectedAddress = await Promise.resolve().then(() => provider.getAddress?.()).catch(() => null);
+      if (!active) return;
       if (pendingXPortalRef.current === provider && isValidAddress(connectedAddress)) {
         saveSession(connectedAddress, 'xPortal', provider);
       }
     };
+    const timer = window.setInterval(resumePendingConnection, 1200);
+    window.addEventListener('focus', resumePendingConnection);
     window.addEventListener('pageshow', resumePendingConnection);
     document.addEventListener('visibilitychange', resumePendingConnection);
     return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener('focus', resumePendingConnection);
       window.removeEventListener('pageshow', resumePendingConnection);
       document.removeEventListener('visibilitychange', resumePendingConnection);
     };
@@ -347,16 +368,9 @@ export default function WalletConnectPanel({ onWalletChange } = {}) {
       const targetPath = returnPath();
       try { window.localStorage.setItem(WALLET_RETURN_KEY, targetPath); }
       catch { /* The safe query parameter is sufficient if storage is blocked. */ }
-      const redirectPath = targetPath === '/app' ? '/app' : `/app?returnTo=${encodeURIComponent(targetPath)}`;
-      const mobileOptions = isMobileDevice() ? {
-        metadata: {
-          name: 'WOODY Meme',
-          description: 'WOODY Command Center on MultiversX',
-          url: window.location.origin,
-          icons: [`${window.location.origin}/woody-logo.png`],
-          redirect: { universal: `${window.location.origin}${redirectPath}` },
-        },
-      } : undefined;
+      const mobileOptions = isMobileDevice()
+        ? mobileWalletOptions(window.location.origin, targetPath, /Android/i.test(navigator.userAgent))
+        : undefined;
       walletConnectProvider = new WalletConnectProvider(callbacks, CHAIN_ID, WALLETCONNECT_RELAY_URL, WALLETCONNECT_PROJECT_ID, mobileOptions);
       pendingXPortalRef.current = walletConnectProvider;
       await walletConnectProvider.init?.();
@@ -373,6 +387,7 @@ export default function WalletConnectPanel({ onWalletChange } = {}) {
       const loginAddress = getProviderAddress(walletConnectProvider, loginResult);
       saveSession(loginAddress, 'xPortal', walletConnectProvider);
     } catch (connectionError) {
+      if (providerRef.current && !pendingXPortalRef.current) return;
       console.error('WOODY xPortal wallet connection failed', connectionError);
       failConnection(walletErrorMessage(connectionError));
     } finally {
@@ -429,6 +444,8 @@ export default function WalletConnectPanel({ onWalletChange } = {}) {
                   <p className="hidden text-sm font-bold text-white md:block">Scan with xPortal</p>
                   <div className="hidden rounded-xl bg-white p-3 md:block"><QRCodeSVG value={xPortalUri} size={224} level="M" marginSize={0} title="Scan to connect xPortal" /></div>
                   <p className="hidden text-xs leading-relaxed text-white/70 md:block">On your phone, open xPortal and scan this QR code. Approve the connection in xPortal.</p>
+                  <p className="text-sm text-sky-100">After approval, return to this browser tab if xPortal stays open. Your connection will be checked automatically.</p>
+                  <button type="button" className="cta cta-blue w-full" onClick={()=>window.location.replace(mobileWalletOptions(window.location.origin,returnPath()).metadata.redirect.universal)}>Already approved? Restore session</button>
                   <a href={xPortalUri} target="_self" className="cta cta-orange w-full text-center" aria-label="Open xPortal on this device">Open xPortal on this device ↗</a>
                 </div>
               ) : (
