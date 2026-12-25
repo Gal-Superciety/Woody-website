@@ -1,4 +1,5 @@
 'use client';
+import {sampleFrame} from '../lib/forestChecks.mjs';
 import {useEffect,useState} from 'react';
 
 const url='/api/forest/new-year';
@@ -10,12 +11,15 @@ async function post(data){
  if(!r.ok)throw Error(value.error||'Try again');
  return value;
 }
+export function sampleRun(ticket,inputs){
+ if(sampleFrame(inputs.length))void post({...ticket,action:'checkpoint',inputs}).catch(()=>{});
+}
 export async function submitRun(ticket,inputs){
  const data={...ticket,action:'finish',inputs};
  notify({text:'Verifying your run…',busy:true});
  try{
   const {score}=await post(data);
-  notify({text:'Verified · +'+score.toLocaleString()+' contest points'});
+  notify({text:'Recorded · +'+score.toLocaleString()+' contest points'});
  }catch(e){notify({text:e.message+' · Result not confirmed',data});}
 }
 
@@ -92,7 +96,7 @@ export default function NewYear({wallet,level,mode,start}){
   {result.data&&<><button onClick={()=>submitRun(result.data,result.data.inputs)}>Retry upload</button> · <button onClick={()=>setResult({})}>Discard pending run</button></>}
   <p style={{marginTop:8,fontSize:14}}>Only “Start contest run” counts. Choose your chapter at Base Camp. Regular play stays separate.</p>
   <details style={{marginTop:10}}><summary style={{cursor:'pointer'}}>Contest rules & standings · Top 100</summary>
-   <p>Free entry. One person, one wallet. Sign an xPortal message to enter. No purchase or transfer. Your game name and points appear publicly. We store inputs for replay review.</p>
+   <p>Free entry. One person, one wallet. Sign an xPortal message to enter. No purchase or transfer. Your game name and points appear publicly. We record controls during each run and verify the final replay. Scores remain provisional until review.</p>
    <p>Unlimited main chapter runs. Each finished run adds its verified score, win or loss. No demo, bonus, Skybridge or prior points. Finish and submit within 30 minutes and before closing. Starting another contest run replaces an unfinished one.</p>
    <p>At equal totals the earlier final submission wins, then alphabetical username. Bots, scripted play and multiple accounts are disqualified. Provisional results refresh every 30 seconds. Top three prizes paid manually to verified wallets after review.</p>
    {rows.map((r,i)=><p key={r.username}>#{i+1} {r.username} · {r.points.toLocaleString()} pts · {r.runs} runs</p>)}

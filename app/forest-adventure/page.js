@@ -8,7 +8,7 @@ import { forestViewport } from './renderBudget.mjs';
 import { FOREST_CHAPTER_COUNT, FOREST_SHADOW_BOSS_CHAPTER } from '../lib/forestCampaignLimits.mjs';
 import { CAMPAIGN as LEVELS, FOREST_FLOOR as FLOOR, bonusMedal, coinRushConfig, stepCoinRush } from './campaign.mjs';
 import {solids,START,createGame,stepAdventure,tick,mask} from './adventureEngine.mjs';
-import NewYear,{submitRun} from './NewYear';
+import NewYear,{submitRun,sampleRun} from './NewYear';
 import Leaderboard from './Leaderboard';
 import ForestPlayerGate from './ForestPlayerGate';
 import SkybridgeChapter from './SkybridgeChapter';
@@ -267,6 +267,7 @@ export default function ForestAdventure(){
       g.debt=(g.debt||0)+dt;
       while(g.debt>=tick&&!g.ended){
         g.inputs+=mask(g.keys).toString(16);
+        sampleRun(g.ticket,g.inputs);
         stepAdventure(g,tick,viewW,audio,setMode);
         g.debt-=tick;
       }
