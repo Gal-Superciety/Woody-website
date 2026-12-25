@@ -1,3 +1,4 @@
+import {checkpoint,validTicket,validTrace} from './forestChecks.mjs';
 import {randomUUID,randomBytes,createHash} from 'node:crypto';
 import {Message,MessageComputer,Address,UserVerifier} from '@multiversx/sdk-core';
 import {normalizeWallet} from './forestAuth.mjs';
@@ -43,29 +44,33 @@ export async function compete(db,b,now=Date.now()){
  const session=hash(b.key);
  if(b.action==='start'&&Number.isInteger(b.level)&&b.level>=1&&b.level<=5){
    const ticket=randomUUID();
-   const row=await query(`UPDATE forest_ny_access SET ticket=$3,started=now(),chapter=$4
+   const row=await query(`UPDATE forest_ny_access SET ticket=$3,started=now(),chapter=$4,live_inputs='',samples=0
     WHERE wallet=$1 AND session_hash=$2 AND expires>now()+interval '10 minutes'
     AND now()>=$5 AND now()<$6 RETURNING ticket`,[w,session,ticket,b.level,open,close]);
    return row?{ticket}:fail('Sign again');
  }
- if(b.action!=='finish'||!(/^[0-9a-f-]{36}$/.test(b.ticket)))return fail('Invalid request');
+ if(!validTicket(b.ticket)||!validTrace(b.inputs))return fail('Invalid request');
  const args=[w,session,b.ticket];
- const row=await query(`SELECT chapter FROM forest_ny_access WHERE wallet=$1 AND session_hash=$2
+ if(b.action==='checkpoint')return checkpoint(db,args,b.inputs);
+ if(b.action!=='finish')return fail('Invalid action');
+ const row=await query(`SELECT chapter,live_inputs FROM forest_ny_access WHERE wallet=$1 AND session_hash=$2
   AND ticket=$3 AND expires>now() AND started>now()-interval '30 minutes'`,args);
  if(!row){
    const saved=await query(`SELECT score FROM forest_ny_results JOIN forest_ny_access USING(wallet)
     WHERE wallet=$1 AND session_hash=$2 AND forest_ny_results.ticket=$3 AND expires>now()`,args);
    return saved||fail('Session expired or superseded');
  }
+ if(!b.inputs.startsWith(row.live_inputs))return fail('Run does not match live inputs');
  let run;
  try{run=replay(row.chapter,b.inputs);}catch{return fail('Invalid replay');}
  const saved=await query(`WITH used AS (
   UPDATE forest_ny_access SET ticket=null WHERE wallet=$1 AND session_hash=$2 AND ticket=$3
   AND expires>now() AND started>now()-interval '30 minutes' AND started >= $4
   AND now()<$5 AND started+($6::int * interval '1 millisecond')<=now()
-  RETURNING wallet,started,chapter)
-  INSERT INTO forest_ny_results(ticket,wallet,chapter,started,finished,score,won,inputs)
-  SELECT $3,wallet,chapter,started,now(),$7,$8,$9 FROM used RETURNING score`,
+  AND left($9::text,length(live_inputs))=live_inputs
+  RETURNING wallet,started,chapter,samples,length(live_inputs) AS last_frame)
+  INSERT INTO forest_ny_results(ticket,wallet,chapter,started,finished,score,won,inputs,samples,last_frame)
+  SELECT $3,wallet,chapter,started,now(),$7,$8,$9,samples,last_frame FROM used RETURNING score`,
   [...args,open,close,run.ms,run.score,run.won,b.inputs]);
  return saved||fail('Time or session check failed');
 }
