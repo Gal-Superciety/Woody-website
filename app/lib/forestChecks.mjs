@@ -7,6 +7,7 @@ export async function checkpoint(db,args,inputs){
  WHERE wallet=$1 AND session_hash=$2 AND ticket=$3 AND expires>now()
  AND started>now()-interval '30 minutes'
  AND length(live_inputs)<length($4::text) AND left($4,length(live_inputs))=live_inputs
+ AND started+($5::int * interval '1 millisecond')>=now()-interval '90 seconds'
  AND started+($5::int * interval '1 millisecond')<=now() RETURNING samples`,
  [...args,inputs,Math.round(inputs.length*1000/60)]);
  return {accepted:rows.length===1};

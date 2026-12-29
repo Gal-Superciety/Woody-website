@@ -1,3 +1,5 @@
+import {authorize} from '../../../lib/forestRegistration.mjs';
+import {verifiedXP} from '../../../lib/paidForest.mjs';
 import { NextResponse } from 'next/server';
 import { getForestPool } from '../../../lib/forestDb';
 import { normalizeWallet } from '../../../lib/forestAuth.mjs';
@@ -16,7 +18,7 @@ export async function GET(request) {
       [wallet],
     );
     if (!result.rowCount) return NextResponse.json({ error: 'profile_not_found' }, { status: 404 });
-    return NextResponse.json({ profile: result.rows[0] }, { headers: { 'Cache-Control': 'no-store' } });
+    return NextResponse.json({ profile: {...result.rows[0], ranked:await verifiedXP(getForestPool(),wallet).catch(()=>null)} }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     console.error('Forest profile could not be loaded', error);
     return NextResponse.json({ error: 'profile_service_unavailable' }, { status: 503 });
@@ -31,6 +33,10 @@ export async function POST(request) {
     return NextResponse.json({ error: 'invalid_request' }, { status: 400 });
   }
 
+  let proof;
+  try{proof=await authorize(getForestPool(),body)}catch{return NextResponse.json({error:'verification_unavailable'},{status:503})}
+  if(!proof)return NextResponse.json({error:'wallet_proof_required'},{status:403})
+  if(proof!==true)return NextResponse.json(proof,{headers:{'Cache-Control':'no-store'}})
   const result = await registerForestProfile(body, { pool: getForestPool });
   return NextResponse.json(result.body, {
     status: result.status,

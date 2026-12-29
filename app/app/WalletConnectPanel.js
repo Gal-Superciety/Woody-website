@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { QRCodeSVG } from 'qrcode.react';
-import { mobileWalletOptions, resolveWalletReturnPath, WALLET_RETURN_KEY } from '../lib/walletRoutes.mjs';
+import { awaitWalletReturn, mobileWalletOptions, resolveWalletReturnPath, WALLET_RETURN_KEY } from '../lib/walletRoutes.mjs';
 
 const STORAGE_KEY = 'woody:multiversx-wallet-session';
 const WEB_WALLET_URL = 'https://wallet.multiversx.com';
@@ -184,22 +184,21 @@ export default function WalletConnectPanel({ onWalletChange } = {}) {
           },
           onClientEvent: () => {},
         };
-        provider = new Provider(callbacks, CHAIN_ID, WALLETCONNECT_RELAY_URL, WALLETCONNECT_PROJECT_ID);
+        provider = new Provider(callbacks, CHAIN_ID, WALLETCONNECT_RELAY_URL, WALLETCONNECT_PROJECT_ID, isMobileDevice()?mobileWalletOptions(location.origin,returnPath(),/Android/i.test(navigator.userAgent)):undefined);
         await provider.init();
         // A callback tab can arrive before WalletConnect finishes saving the session.
         const callback = new URL(window.location.href);
-        if (callback.searchParams.get('xportal') === 'return' && !provider.isConnected?.()) {
-          await new Promise(resolve => window.setTimeout(resolve, 1800));
-          if (!mounted) return;
-          if (!provider.isConnected?.()) {
-            // Recreate the SDK's in-memory session cache once, never initiate a new pairing.
-            callback.searchParams.delete('xportal');
+        const returning = callback.searchParams.get('xportal') === 'return';
+        const verifiedAddress = await awaitWalletReturn(provider,()=>mounted,ms=>new Promise(resolve=>window.setTimeout(resolve,ms)),returning?10:1);
+        if (!mounted) return;
+        if(returning && !verifiedAddress){
+          if(!callback.searchParams.has('retry')){
+            callback.searchParams.set('retry','1');
             window.location.replace(callback.href);
             return;
           }
+          setError('Approval is not visible in this browser. Return to the original WOODY tab or reconnect.');
         }
-        const verifiedAddress = provider.isConnected?.() ? await provider.getAddress?.() : '';
-        if (!mounted) return;
         if (!isValidAddress(verifiedAddress)) {
           storage?.removeItem(STORAGE_KEY);
           return;
@@ -277,12 +276,15 @@ export default function WalletConnectPanel({ onWalletChange } = {}) {
         saveSession(connectedAddress, 'xPortal', provider);
       }
     };
+    const checkTab = e => { if(e.key===STORAGE_KEY) void resumePendingConnection(); };
+    window.addEventListener('storage',checkTab);
     const timer = window.setInterval(resumePendingConnection, 1200);
     window.addEventListener('focus', resumePendingConnection);
     window.addEventListener('pageshow', resumePendingConnection);
     document.addEventListener('visibilitychange', resumePendingConnection);
     return () => {
       active = false;
+      window.removeEventListener('storage',checkTab);
       window.clearInterval(timer);
       window.removeEventListener('focus', resumePendingConnection);
       window.removeEventListener('pageshow', resumePendingConnection);
@@ -375,6 +377,8 @@ export default function WalletConnectPanel({ onWalletChange } = {}) {
       pendingXPortalRef.current = walletConnectProvider;
       await walletConnectProvider.init?.();
       const { uri, approval } = await walletConnectProvider.connect();
+      // Start listening for the approval before Android can suspend the tab.
+      const loginPending = walletConnectProvider.login({ approval });
       if (uri) {
         setXPortalUri(uri);
         if (isMobileDevice()) {
@@ -383,7 +387,7 @@ export default function WalletConnectPanel({ onWalletChange } = {}) {
           }
         }
       }
-      const loginResult = await walletConnectProvider.login({ approval });
+      const loginResult = await loginPending;
       const loginAddress = getProviderAddress(walletConnectProvider, loginResult);
       saveSession(loginAddress, 'xPortal', walletConnectProvider);
     } catch (connectionError) {
@@ -428,7 +432,7 @@ export default function WalletConnectPanel({ onWalletChange } = {}) {
         <div>
           <p className="badge mb-4">MultiversX Wallet</p>
           <h2 className="wallet-title">Your wallet</h2>
-          <p className="mt-3 max-w-2xl text-sm text-white/70 md:text-lg">Connect your wallet to view balances. Connecting only shares your wallet address; the site does not ask you to sign a message or send a transaction.</p>
+          <p className="mt-3 max-w-2xl text-sm text-white/70 md:text-lg">Connect your wallet to view balances. Connecting is free. Profile registration requires a separate signature. Only paid game entries require a transfer.</p>
         </div>
         <div className="flex w-full flex-col gap-3 sm:w-auto sm:items-end">
           {address ? (

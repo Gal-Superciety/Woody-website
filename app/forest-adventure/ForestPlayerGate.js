@@ -62,7 +62,7 @@ export default function ForestPlayerGate({ onReady, onTryDemo }) {
           <p className="forest-kicker">WOODY ARCADE <span>/</span> PLATFORMER</p>
           <h1>Forest <em>Adventure</em></h1>
           <p>Explore five regions, outrun dragons and race the clock in a coin rush after each chapter.</p>
-          <div className="forest-landing-tags"><span>SKYBRIDGE PROLOGUE + 5 CHAPTERS</span><span>TOUCH + KEYBOARD</span><span>FREE TO PLAY</span></div>
+          <div className="forest-landing-tags"><span>SKYBRIDGE PROLOGUE + 5 CHAPTERS</span><span>TOUCH + KEYBOARD</span><span>FREE PRACTICE</span></div>
           <a href="#leaderboard">View public rankings <span aria-hidden="true">↓</span></a>
         </div>
         <div className="forest-landing-art" aria-hidden="true"><Image src="/woody-hero.png" alt="" width={729} height={1024} priority sizes="(max-width: 680px) 140px, 250px" /></div>
@@ -81,7 +81,7 @@ export default function ForestPlayerGate({ onReady, onTryDemo }) {
         {state === 'connect' ? (
           <div className="rounded-2xl border border-sky-300/20 bg-slate-950/70 p-5">
             <h2 className="text-xl font-bold text-sky-200">Connect for the full adventure</h2>
-            <p className="mt-2 text-sm text-white/65">The site reads your connected wallet address. Choosing a game name does not ask you to sign anything or send a transaction.</p>
+            <p className="mt-2 text-sm text-white/65">Sign a free message to register one profile per wallet. Practice earns no competitive XP. Ranked rounds cost 1,000 WOODY plus network fees when available. Only pay through the game.</p>
             <Link href="/profile?returnTo=%2Fforest-adventure" className="mt-4 inline-flex rounded-xl bg-orange-500 px-5 py-3 font-black text-white hover:bg-orange-400">Connect wallet ↗</Link>
           </div>
         ) : null}

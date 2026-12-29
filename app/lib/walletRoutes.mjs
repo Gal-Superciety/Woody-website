@@ -33,3 +33,17 @@ export function mobileWalletOptions(origin, destination, android=false) {
     redirect,
   }};
 }
+
+// A mobile browser can resume in a new tab before the relay persists approval.
+export async function awaitWalletReturn(provider,active,delay,attempts=8){
+ for(let i=0;i<attempts&&active();i++){
+  try{
+   if(provider.isConnected()){
+    const address=await provider.getAddress()
+    if(active()&&typeof address==='string'&&/^erd1[a-z0-9]{58}$/.test(address))return address
+   }
+  }catch{}
+  if(i+1<attempts)await delay(500)
+ }
+ return ''
+}

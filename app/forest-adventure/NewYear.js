@@ -1,9 +1,10 @@
 'use client';
+import PaidEntry from './PaidEntry';
+import {signText} from '../lib/forestSigner.mjs';
 import {sampleFrame} from '../lib/forestChecks.mjs';
 import {useEffect,useState} from 'react';
 
 const url='/api/forest/new-year';
-const rewards=['3 EGLD + 50,000 WOODY','2 EGLD + 30,000 WOODY','1 EGLD + 20,000 WOODY'];
 const notify=detail=>window.dispatchEvent(new CustomEvent('ny-result',{detail}));
 async function post(data){
  const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
@@ -24,14 +25,8 @@ export async function submitRun(ticket,inputs){
 }
 
 async function sign(wallet){
- const {WalletConnectV2Provider}=await import('@multiversx/sdk-wallet-connect-provider');
- const provider=new WalletConnectV2Provider({onClientLogin(){},onClientLogout(){},onClientEvent(){}},
-  process.env.NEXT_PUBLIC_MULTIVERSX_CHAIN_ID||'1','wss://relay.walletconnect.com',process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID);
- await provider.init();
- if(!provider.isConnected()||await provider.getAddress()!==wallet)throw Error('Reconnect with xPortal first');
  const {message}=await post({action:'challenge',wallet});
- const signed=await provider.signMessage({data:new TextEncoder().encode(message)});
- const signature=Array.from(signed.signature,x=>x.toString(16).padStart(2,'0')).join('');
+ const signature=await signText(wallet,message);
  return (await post({action:'verify',wallet,signature})).key;
 }
 
@@ -55,11 +50,12 @@ export default function NewYear({wallet,level,mode,start}){
   return()=>{live=false;clearInterval(timer);clearInterval(poll);window.removeEventListener('ny-result',receive);};
  },[]);
  if(mode==='playing'||mode==='paused')return null;
+ if(!board?.entry&&!result.text)return <p role="status" className="p-3 text-center text-emerald-200">Free practice · No competitive XP. Ranked entry (1,000 WOODY) is currently unavailable. Do not send tokens.</p>;
  const begin=Date.parse(board?.open),end=Date.parse(board?.close);
  const upcoming=clock<begin,closed=clock>=end;
  const seconds=Math.max(0,Math.ceil(((upcoming?begin:end)-clock)/1000));
  const rows=board?.rows||[];
- async function join(){
+ async function join(payment){
   setBusy(true);
   try{
    const name='woody-ny27-'+wallet;
@@ -69,9 +65,14 @@ export default function NewYear({wallet,level,mode,start}){
     key=await sign(wallet);
     sessionStorage.setItem(name,key);
    }
-   const {ticket}=await post({wallet,level,key,action:'start'});
+   if(payment.preflight){
+    await post({wallet,key,receiver:board.entry.receiver,action:'preflight'})
+    setResult({})
+    return true
+   }
+   const {ticket,chapter}=await post({wallet,level,key,action:'start',...payment});
    setResult({});
-   start(level,{wallet,key,ticket});
+   start(chapter,{wallet,key,ticket});return true;
   }catch(e){
    if(e.message==='Sign again')sessionStorage.removeItem('woody-ny27-'+wallet);
    setResult({text:e.message+' · Contest run did not start. Retry or reconnect xPortal.'});
@@ -82,23 +83,16 @@ export default function NewYear({wallet,level,mode,start}){
   <h2 style={{fontWeight:900,fontSize:'clamp(22px,4vw,36px)'}}>New Year Challenge</h2>
   <p>25 Dec 2026, 00:00 – 1 Jan 2027, 21:00 UTC</p>
   <strong style={{color:'#aef5bd',fontVariantNumeric:'tabular-nums'}}>{offline?'Standings unavailable · retrying':!board?'Loading…':closed?'Closed · results subject to review':(upcoming?'Starts in ':'Ends in ')+Math.floor(seconds/86400)+'d '+[Math.floor(seconds/3600)%24,Math.floor(seconds/60)%60,seconds%60].map(n=>String(n).padStart(2,'0')).join(':')}</strong>
-  <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,200px),1fr))',gap:8,margin:'12px 0'}}>
-   {rewards.map((r,i)=><div key={r} style={{padding:12,borderRadius:12,background:'#051911a6',borderTop:'3px solid '+['#ffcc65','#c7d7e8','#e0a37a'][i]}}>
-    <strong>#{i+1} {rows[i]?.username||'—'}</strong> {rows[i]&&<span> · {rows[i].points.toLocaleString()} pts</span>}
-    <div style={{fontSize:14,color:'#ffdf99'}}>{r}</div>
-   </div>)}
-  </div>
-  {board&&!closed&&wallet&&<button disabled={busy||upcoming||mode!=='ready'||result.busy||!!result.data} onClick={join}
-   style={{padding:'12px 18px',borderRadius:14,fontWeight:800,background:'#c5f681',color:'#11281e',opacity:busy||upcoming||mode!=='ready'?.55:1}}>
-   {busy?'Connecting…':mode==='ready'?'Start contest run · Chapter '+level:'Return to chapter select to compete'}</button>}
+  {board&&!closed&&(!board.entry||clock<board.entry.since)?<p>Ranked entries are closed. Free practice remains available.</p>:null}
+  {board?.entry&&clock>=board.entry.since&&!closed&&wallet&&<PaidEntry key={wallet} wallet={wallet} config={board.entry} canPay={clock<end-1800000} join={join} busy={busy} ready={!upcoming&&mode==='ready'&&!result.busy&&!result.data}/>}
   {!wallet&&!closed&&<p>Connect xPortal and enter the forest to compete.</p>}
   {result.text&&<p role="status">{result.text}</p>}
   {result.data&&<><button onClick={()=>submitRun(result.data,result.data.inputs)}>Retry upload</button> · <button onClick={()=>setResult({})}>Discard pending run</button></>}
-  <p style={{marginTop:8,fontSize:14}}>Only “Start contest run” counts. Choose your chapter at Base Camp. Regular play stays separate.</p>
+  <p style={{marginTop:8,fontSize:14}}>Only verified ranked runs earn Forest XP. Choose your chapter at Base Camp. Regular play stays separate.</p>
   <details style={{marginTop:10}}><summary style={{cursor:'pointer'}}>Contest rules & standings · Top 100</summary>
-   <p>Free entry. One person, one wallet. Sign an xPortal message to enter. No purchase or transfer. Your game name and points appear publicly. We record controls during each run and verify the final replay. Scores remain provisional until review.</p>
-   <p>Unlimited main chapter runs. Each finished run adds its verified score, win or loss. No demo, bonus, Skybridge or prior points. Finish and submit within 30 minutes and before closing. Starting another contest run replaces an unfinished one.</p>
-   <p>At equal totals the earlier final submission wins, then alphabetical username. Bots, scripted play and multiple accounts are disqualified. Provisional results refresh every 30 seconds. Top three prizes paid manually to verified wallets after review.</p>
+   <p>Each ranked entry costs 1,000 WOODY plus network fees. One person, one wallet. Your game name and points appear publicly. We record controls during each run and verify the final replay. Scores remain provisional until review.</p>
+   <p>One paid ticket per ranked run. Each finished run adds its verified score, win or loss. No demo, bonus, Skybridge or prior points. Finish and submit within 30 minutes and before closing. An active entry blocks another for up to 30 minutes.</p>
+   <p>At equal totals the earlier final submission wins, then alphabetical username. Bots, scripted play and multiple accounts are disqualified. Provisional results refresh every 30 seconds.</p>
    {rows.map((r,i)=><p key={r.username}>#{i+1} {r.username} · {r.points.toLocaleString()} pts · {r.runs} runs</p>)}
   </details>
  </section>;

@@ -1,3 +1,4 @@
+import {mobileWalletOptions} from './walletRoutes.mjs';
 const SESSION_KEY = 'woody:multiversx-wallet-session';
 const ADDRESS = /^erd1[023456789acdefghjklmnpqrstuvwxyz]{58}$/i;
 const RELAY_URL = 'wss://relay.walletconnect.com';
@@ -26,7 +27,7 @@ export async function restoreVerifiedWalletSession() {
           onClientLogin: () => {},
           onClientLogout: () => {},
           onClientEvent: () => {},
-        }, chainId, RELAY_URL, projectId);
+        }, chainId, RELAY_URL, projectId, mobileWalletOptions(window.location.origin,window.location.pathname,/Android/i.test(navigator.userAgent)));
         await provider.init();
         if (provider.isConnected?.()) {
           const address = String(await provider.getAddress()).toLowerCase();
