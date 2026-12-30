@@ -1,4 +1,4 @@
-import {settings,claim} from './paidForest.mjs';
+import {settings,claim,human} from './paidForest.mjs';
 import {checkpoint,validTicket,validTrace} from './forestChecks.mjs';
 import {randomUUID,randomBytes,createHash} from 'node:crypto';
 import {Message,MessageComputer,Address,UserVerifier} from '@multiversx/sdk-core';
@@ -50,6 +50,7 @@ export async function compete(db,b,now=Date.now()){
   const access=await query(`SELECT wallet,ticket,started FROM forest_ny_access WHERE wallet=$1 AND session_hash=$2 AND expires>now()+interval '30 minutes'`,[w,session])
   if(!access)return fail('Sign again')
   if(access.ticket&&new Date(access.started).getTime()>now-1800000)return fail('An entry is already active. Recover it with its payment hash.')
+  if(!await human(b.proof))return fail('Human verification expired. Please retry.')
   return {ok:true}
  }
  if(b.action==='start'&&Number.isInteger(b.level)&&b.level>=1&&b.level<=5){

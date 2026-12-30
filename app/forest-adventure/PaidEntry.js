@@ -34,6 +34,8 @@ export default function PaidEntry({
       "expired-callback": () => setProof(""),
       "error-callback": () => setProof(""),
     });
+    const el = ref.current;
+    el.dataset.widget = id;
     return () => window.turnstile?.remove(id);
   }, [loaded, config.sitekey]);
   async function pay() {
@@ -53,7 +55,10 @@ export default function PaidEntry({
     lock.current = true;
     setLoading(true);
     try {
-      if (!(await join({ preflight: true }))) return;
+      const approved = await join({ preflight: true, proof });
+      setProof("");
+      if (ref.current) window.turnstile?.reset(ref.current.dataset.widget);
+      if (!approved) return;
       const [{ Address }, { Transaction }, { TransactionComputer }] =
         await Promise.all([
           import("@multiversx/sdk-core/out/core/address"),
@@ -132,6 +137,7 @@ export default function PaidEntry({
           {loading ? "Confirm in xPortal…" : "Pay 1,000 WOODY in xPortal"}
         </button>
       )}
+      {!canPay && <p>New payments closed. You can still verify an existing payment before the deadline.</p>}
       <label>
         Payment hash · recover without paying again
         <input
@@ -162,7 +168,7 @@ export default function PaidEntry({
             } catch {}
           }
           setProof("");
-          if (ref.current) window.turnstile?.reset(ref.current);
+          if (ref.current) window.turnstile?.reset(ref.current.dataset.widget);
         }}
       >
         Verify payment & start ranked run

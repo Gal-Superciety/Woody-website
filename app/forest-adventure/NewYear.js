@@ -66,7 +66,7 @@ export default function NewYear({wallet,level,mode,start}){
     sessionStorage.setItem(name,key);
    }
    if(payment.preflight){
-    await post({wallet,key,receiver:board.entry.receiver,action:'preflight'})
+    await post({wallet,key,receiver:board.entry.receiver,proof:payment.proof,action:'preflight'})
     setResult({})
     return true
    }
@@ -89,6 +89,15 @@ export default function NewYear({wallet,level,mode,start}){
   {result.text&&<p role="status">{result.text}</p>}
   {result.data&&<><button onClick={()=>submitRun(result.data,result.data.inputs)}>Retry upload</button> · <button onClick={()=>setResult({})}>Discard pending run</button></>}
   <p style={{marginTop:8,fontSize:14}}>Only verified ranked runs earn Forest XP. Choose your chapter at Base Camp. Regular play stays separate.</p>
+  <section aria-label="Top ten ranked players" style={{marginBlock:16,padding:16,background:'#06241f',borderRadius:14}}>
+   <h3 style={{color:'#ffd47e',fontWeight:800}}>Top 10 · Verified XP</h3>
+   {!rows.length&&<p>No ranked finishes yet.</p>}
+   {rows.slice(0,10).map((r,i)=><div key={r.username} style={{display:'flex',gap:10,paddingBlock:8,borderBottom:'1px solid #ffffff20',fontVariantNumeric:'tabular-nums'}}>
+    <span style={{color:['#ffd47e','#dbe7ee','#ffb17a'][i]}}>{i+1}.</span>
+    <strong style={{overflowWrap:'anywhere'}}>{r.username}</strong><span style={{marginLeft:'auto'}}>{r.points.toLocaleString()} XP</span>
+   </div>)}
+   <small>Provisional standings · subject to review</small>
+  </section>
   <details style={{marginTop:10}}><summary style={{cursor:'pointer'}}>Contest rules & standings · Top 100</summary>
    <p>Each ranked entry costs 1,000 WOODY plus network fees. One person, one wallet. Your game name and points appear publicly. We record controls during each run and verify the final replay. Scores remain provisional until review.</p>
    <p>One paid ticket per ranked run. Each finished run adds its verified score, win or loss. No demo, bonus, Skybridge or prior points. Finish and submit within 30 minutes and before closing. An active entry blocks another for up to 30 minutes.</p>
